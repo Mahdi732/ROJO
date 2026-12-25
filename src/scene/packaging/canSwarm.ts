@@ -21,7 +21,6 @@ import { LAYER_GLASS } from '../rig'
 
 /** What the basket and the delivery box were molded for, in metres. */
 const ENVELOPE = { diameter: 0.066, height: 0.146 }
-const CAPACITY = 32
 /** Cans of all flavors together that cast a shadow. */
 const SHADOWS = 64
 
@@ -57,11 +56,13 @@ export class CanSwarm {
   readonly group = new Group()
   /** Radius of a can at packaging scale. */
   readonly radius: number
+  private readonly capacity: number
   /** Plain cylinders that cast the shadows: nobody can tell, and the real cans have 35k triangles. */
   private readonly shadows: InstancedMesh
   private readonly flavors: { parts: { mesh: InstancedMesh; local: Matrix4 }[]; fade: InstancedBufferAttribute; used: number }[]
 
-  constructor(sources: Object3D[], anisotropy: number) {
+  constructor(sources: Object3D[], anisotropy: number, capacity = 32, dew = true) {
+    this.capacity = capacity
     const water = createGlass('low', { ior: 1.333, bend: 0, absorb: [0.7, 0.7, 0.7], roughness: 0.05, reflect: 0.9 })
     addFade(water)
     let radius = 0
@@ -81,8 +82,8 @@ export class CanSwarm {
       const scale = Math.min(ENVELOPE.diameter / Math.max(size.x, size.z), ENVELOPE.height / size.y)
       radius = Math.max(radius, (Math.max(size.x, size.z) * scale) / 2)
 
-      const fade = new InstancedBufferAttribute(new Float32Array(CAPACITY), 1).setUsage(DynamicDrawUsage)
-      const parts = meshes.map((source) => {
+      const fade = new InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(DynamicDrawUsage)
+      const parts = meshes.filter(({ material }) => dew || material !== water).map((source) => {
         // Shares the vertex data and adds the per-can fade.
         const geometry = new BufferGeometry()
         geometry.setIndex(source.geometry.index)
@@ -92,7 +93,7 @@ export class CanSwarm {
         geometry.setAttribute('aFade', fade)
         const material = source.material as Material
         if (material !== water) addFade(material)
-        const mesh = new InstancedMesh(geometry, material, CAPACITY)
+        const mesh = new InstancedMesh(geometry, material, capacity)
         mesh.instanceMatrix.setUsage(DynamicDrawUsage)
         mesh.frustumCulled = false
         mesh.count = 0
@@ -126,7 +127,7 @@ export class CanSwarm {
 
   put(index: number, position: Vector3, rotation: Quaternion, fade = 1) {
     const flavor = this.flavors[index]
-    if (!flavor || flavor.used === CAPACITY || fade <= 0) return
+    if (!flavor || flavor.used === this.capacity || fade <= 0) return
     place.makeRotationFromQuaternion(rotation).setPosition(position)
     for (const { mesh, local } of flavor.parts) mesh.setMatrixAt(flavor.used, matrix.multiplyMatrices(place, local))
     flavor.fade.setX(flavor.used, fade)

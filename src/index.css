@@ -987,7 +987,8 @@ button {
 }
 
 .cart,
-.checkout {
+.checkout,
+.orders {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -1017,14 +1018,16 @@ button {
   overscroll-behavior: contain;
   scrollbar-width: none;
   pointer-events: auto;
+  /* Visible at once when shown, so the title can take focus; the same goes for Checkout and Orders. */
   transition:
     translate 0.75s var(--ease),
-    visibility 0.75s;
+    visibility 0s;
 }
 
 .cart[inert] .cart__panel {
   translate: 101% 0;
   visibility: hidden;
+  transition-duration: 0.75s;
 }
 
 .cart[inert] .cart__brand {
@@ -1235,20 +1238,24 @@ button {
   }
 }
 
-.checkout {
+.checkout,
+.orders {
   transition:
     opacity 0.6s 0.25s,
-    visibility 0.6s;
+    visibility 0s;
 }
 
-.checkout[inert] {
+.checkout[inert],
+.orders[inert] {
   opacity: 0;
   visibility: hidden;
-  transition-delay: 0s;
-  transition-duration: 0.25s;
+  transition:
+    opacity 0.25s,
+    visibility 0.25s;
 }
 
-.checkout button {
+.checkout button,
+.orders button {
   pointer-events: auto;
 }
 
@@ -1353,6 +1360,172 @@ button {
   background: rgb(244 239 232 / 0.14);
   color: rgb(244 239 232 / 0.55);
   cursor: default;
+}
+
+/* ---------- Past orders ---------- */
+
+.cart__orders {
+  display: block;
+  min-height: 44px;
+  margin: clamp(8px, 1.6dvh, 20px) auto 0;
+  padding: 0 0.6em;
+  font-size: clamp(14px, 1vw, 18px);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: rgb(244 239 232 / 0.22);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.45em;
+  transition:
+    color 0.2s,
+    text-decoration-color 0.2s;
+}
+
+.cart__orders:hover {
+  color: var(--ivory);
+  text-decoration-color: currentcolor;
+}
+
+.cart__empty .cart__orders {
+  margin: 0;
+  padding: 0;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+/* One order's picture dips to dark before the next one shows. */
+.bag[data-step='orders'] .bag__stage[data-ready='false'] > div {
+  transition-duration: 0.26s;
+}
+
+.bag[data-step='orders'] .bag__loading {
+  left: 50%;
+}
+
+.orders__switcher {
+  position: absolute;
+  top: calc(var(--top) + 46px + 14px);
+  left: var(--gutter);
+  display: flex;
+  gap: 6px;
+  max-width: min(34vw, 420px);
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+
+.orders__switcher button {
+  flex: none;
+  height: 34px;
+  padding: 0 0.95em;
+  border: 1px solid var(--hairline);
+  border-radius: 99px;
+  font-size: clamp(12px, 0.9vw, 15px);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+
+.orders__switcher button:hover {
+  color: var(--ivory);
+}
+
+.orders__switcher button[aria-current] {
+  border-color: rgb(244 224 214 / 0.62);
+  color: var(--ivory);
+}
+
+.orders button:focus-visible {
+  border-radius: 99px;
+}
+
+.orders__switcher button:focus-visible {
+  outline-offset: -2px;
+}
+
+.orders__ask {
+  position: absolute;
+  top: calc(var(--top) + 46px + clamp(14px, 3dvh, 34px));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+  padding: 0.7em 0.7em 0.7em 1.3em;
+  border: 1px solid rgb(244 239 232 / 0.18);
+  border-radius: 14px;
+  background: rgb(120 40 48 / 0.2);
+  backdrop-filter: blur(14px);
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: clamp(13px, 1.02vw, 19px);
+  pointer-events: auto;
+  animation: orders-ask 0.7s 0.5s var(--ease) both;
+}
+
+.orders__ask div {
+  display: flex;
+  gap: 8px;
+}
+
+.orders__ask button,
+.orders__clean {
+  min-height: 42px;
+  padding: 0 1.15em;
+  border: 1px solid rgb(244 224 214 / 0.34);
+  border-radius: 99px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    background 0.25s,
+    border-color 0.25s,
+    opacity 0.4s;
+}
+
+.orders__ask button:hover,
+.orders__clean:not(:disabled):hover {
+  background: rgb(244 239 232 / 0.12);
+  border-color: rgb(244 224 214 / 0.7);
+}
+
+.orders__ask button:first-child {
+  border-color: transparent;
+  background: var(--ivory);
+  color: #1c0406;
+}
+
+.orders__ask button:first-child:hover {
+  background: #fff;
+}
+
+.orders__cue {
+  text-align: center;
+  white-space: nowrap;
+  font-size: 0.92em;
+  color: var(--muted);
+}
+
+.orders__cue span {
+  display: inline-block;
+  animation: explore-in 0.6s ease-out both;
+}
+
+.orders__clean {
+  justify-self: end;
+}
+
+.orders__clean:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+@keyframes orders-ask {
+  from {
+    opacity: 0;
+    translate: -50% -8px;
+  }
 }
 
 /* ---------- Loading ---------- */
@@ -1678,9 +1851,36 @@ button {
     text-align: right;
   }
 
-  .checkout__order {
+  .checkout__order,
+  .orders__clean {
     grid-column: 1 / -1;
     justify-self: stretch;
+  }
+
+  .cart__orders {
+    margin-top: 4px;
+    margin-bottom: -8px;
+  }
+
+  .orders__switcher {
+    max-width: calc(100% - 2 * var(--gutter));
+  }
+
+  .orders__bar {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .orders__clean {
+    margin-top: 8px;
+  }
+
+  .orders__ask {
+    top: 120px;
+    flex-direction: column;
+    gap: 0.9em;
+    padding: 1em 1.1em;
   }
 }
 
@@ -1721,12 +1921,15 @@ button {
 
   .bag,
   .bag-count,
-  .cart__overflow {
+  .cart__overflow,
+  .orders__ask,
+  .orders__cue span {
     animation-duration: 1ms !important;
   }
 
   .cart__panel,
   .checkout,
+  .orders,
   .checkout__track span,
   .bag__stage > div {
     transition: none;

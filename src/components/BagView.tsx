@@ -1,17 +1,21 @@
 import { ArrowLeft, ArrowRight, Minus, Plus, X } from 'lucide-react'
-import { lazy, Suspense, useLayoutEffect, useRef, useState, type AnimationEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type AnimationEvent } from 'react'
 import { FLAVORS } from '../config/flavors'
 import { addCans, clearCart, countCans, formatPrice, isFull, useCart, type Cart } from '../store/cart'
+import { addOrder, getCurrentOrder, saveScene, setCurrentOrder, useOrders, type SavedScene } from '../store/orders'
+import { isMessy } from '../scene/packaging/roomLayout'
+import type { RoomHandle } from '../scene/packaging/OrderBoxes'
+import { OrdersPanel, type RoomState } from './OrdersPanel'
+import { plural } from './plural'
 import { SceneBoundary } from './SceneBoundary'
 
 const BagStage = lazy(() => import('../scene/packaging/BagStage'))
 
 const CANS_PER_BOX = 5
-const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`
 
 const STATUS = { packing: 'Packing order...', ready: 'Ready to ship', shipping: 'On its way' }
 
-/** Cart and Checkout: two steps over one 3D stage, in a native modal dialog. */
+/** Cart, Checkout and past Orders: three steps over one 3D stage, in a native modal dialog. */
 export function BagView({ onClose }: { onClose: () => void }) {
   const cart = useCart()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -25,6 +29,18 @@ export function BagView({ onClose }: { onClose: () => void }) {
   const [overflowing, setOverflowing] = useState(false)
   const [ready, setReady] = useState(false)
 
+  const orders = useOrders()
+  const ordersTitle = useRef<HTMLHeadingElement>(null)
+  const room = useRef<RoomHandle>(null)
+  /** The past order on show, if any. */
+  const [viewing, setViewing] = useState<string | null>(null)
+  const [roomReady, setRoomReady] = useState(false)
+  const [roomState, setRoomState] = useState<RoomState>('clean')
+  const [asking, setAsking] = useState(false)
+  const [spotless, setSpotless] = useState(false)
+  const switching = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const viewed = orders.find(({ id }) => id === viewing) ?? null
+
   const total = countCans(cart)
   const orderTotal = countCans(order ?? cart)
   const boxes = Math.ceil(orderTotal / CANS_PER_BOX)
@@ -34,6 +50,60 @@ export function BagView({ onClose }: { onClose: () => void }) {
     element?.showModal()
     return () => element?.close()
   }, [])
+
+  const step = viewed ? 'orders' : order ? 'checkout' : 'cart'
+  const lastStep = useRef(step)
+  // After the switch: until then the new step is inert and cannot take focus.
+  useEffect(() => {
+    if (lastStep.current === step) return
+    lastStep.current = step
+    const heading = { cart: title, checkout: checkoutTitle, orders: ordersTitle }[step]
+    heading.current?.focus()
+  }, [step])
+
+  useEffect(() => {
+    if (!spotless) return
+    const timer = setTimeout(() => setSpotless(false), 3200)
+    return () => clearTimeout(timer)
+  }, [spotless])
+
+  useEffect(() => () => clearTimeout(switching.current), [])
+
+  const showOrder = (id: string | null) => {
+    clearTimeout(switching.current)
+    if (id === viewing) return setRoomReady(true)
+    const next = orders.find((order) => order.id === id)
+    const messy = next !== undefined && isMessy(next.scene, next.columns)
+    const show = () => {
+      setRoomState(messy ? 'messy' : 'clean')
+      setAsking(messy)
+      setSpotless(false)
+      setViewing(id)
+      if (id) setCurrentOrder(id)
+    }
+    setRoomReady(false)
+    // From one order to another the picture dips to dark first.
+    if (viewing && id) switching.current = setTimeout(show, 260)
+    else show()
+  }
+  const dismiss = useCallback(() => setAsking(false), [])
+  const openOrders = () => showOrder(getCurrentOrder())
+  const cleanRoom = () => {
+    setAsking(false)
+    setRoomState('cleaning')
+    room.current?.clean()
+  }
+  const ordersLink = orders.length > 0 && (
+    <button type="button" className="cart__orders" onClick={openOrders}>
+      My Orders ({orders.length})
+    </button>
+  )
+
+  /** Files the order away before the bag is emptied, so it survives leaving early. */
+  const placeOrder = () => {
+    if (order) addOrder(order, window.innerWidth / window.innerHeight < 1.1)
+    setPhase('shipping')
+  }
 
   /** The order has left: empty the bag and fade back to the top of the page. */
   const finish = () => {
@@ -52,7 +122,6 @@ export function BagView({ onClose }: { onClose: () => void }) {
   const checkOut = () => {
     setPhase('packing')
     setOrder(cart)
-    checkoutTitle.current?.focus()
   }
 
   const removeOne = (id: string, count: number) => {
@@ -65,9 +134,9 @@ export function BagView({ onClose }: { onClose: () => void }) {
     <dialog
       ref={dialog}
       className="bag"
-      data-step={order ? 'checkout' : 'cart'}
+      data-step={step}
       data-closing={closing}
-      aria-labelledby={order ? 'checkout-title' : 'cart-title'}
+      aria-labelledby={viewed ? 'orders-title' : order ? 'checkout-title' : 'cart-title'}
       onCancel={(event) => {
         event.preventDefault()
         close()
@@ -79,12 +148,21 @@ export function BagView({ onClose }: { onClose: () => void }) {
         if (closing && event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="bag__stage" data-ready={ready} aria-hidden="true">
+      <div className="bag__stage" data-ready={viewed ? roomReady : ready} aria-hidden="true">
         <SceneBoundary>
           <Suspense fallback={null}>
             <BagStage
               cart={cart}
               order={order}
+              room={viewed}
+              roomEvents={{
+                ref: room,
+                onMessy: (messy) => setRoomState((state) => (messy ? (state === 'cleaning' ? state : 'messy') : 'clean')),
+                onSpotless: () => setSpotless(true),
+                onSave: (scene: SavedScene) => viewed && saveScene(viewed.id, scene),
+                onTouch: dismiss,
+              }}
+              onRoomReady={() => setRoomReady(true)}
               shipping={phase === 'shipping'}
               onOverflow={setOverflowing}
               onProgress={(share) => progress.current?.style.setProperty('scale', `${share} 1`)}
@@ -101,12 +179,12 @@ export function BagView({ onClose }: { onClose: () => void }) {
         <X size={20} strokeWidth={1.75} aria-hidden="true" />
       </button>
 
-      <section className="cart" inert={order !== null} aria-labelledby="cart-title">
+      <section className="cart" inert={order !== null || viewed !== null} aria-labelledby="cart-title">
         <p className="cart__brand" aria-hidden="true">
           ROJO
         </p>
         <div className="cart__notes" role="status">
-          {overflowing && !order && ready && (
+          {overflowing && !order && !viewed && ready && (
             <>
               <p className="cart__toast">Can your PC handle this much?</p>
               <p className="cart__overflow">Cart overflowing</p>
@@ -129,6 +207,7 @@ export function BagView({ onClose }: { onClose: () => void }) {
                 <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" />
                 Back to flavors
               </button>
+              {ordersLink}
             </div>
           ) : (
             <>
@@ -168,6 +247,7 @@ export function BagView({ onClose }: { onClose: () => void }) {
                   Checkout
                   <ArrowRight size={20} strokeWidth={1.75} aria-hidden="true" />
                 </button>
+                {ordersLink}
               </div>
             </>
           )}
@@ -179,10 +259,7 @@ export function BagView({ onClose }: { onClose: () => void }) {
           type="button"
           className="checkout__back"
           disabled={phase === 'shipping'}
-          onClick={() => {
-            setOrder(null)
-            title.current?.focus()
-          }}
+          onClick={() => setOrder(null)}
         >
           <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
           Cart
@@ -204,12 +281,25 @@ export function BagView({ onClose }: { onClose: () => void }) {
             type="button"
             className="checkout__order"
             disabled={phase !== 'ready'}
-            onClick={() => setPhase('shipping')}
+            onClick={placeOrder}
           >
             Place Order · {formatPrice(orderTotal)}
           </button>
         </div>
       </section>
+
+      <OrdersPanel
+        title={ordersTitle}
+        orders={orders}
+        order={viewed}
+        state={roomState}
+        asking={asking && roomReady}
+        spotless={spotless}
+        onSelect={showOrder}
+        onBack={() => showOrder(null)}
+        onClean={cleanRoom}
+        onDismiss={dismiss}
+      />
     </dialog>
   )
 }

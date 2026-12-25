@@ -6,10 +6,11 @@ import { CanSwarm } from './canSwarm'
 
 const MODELS = FLAVORS.map((flavor) => flavor.model)
 
-export function useCanSwarm() {
+/** `capacity` is the most cans of one flavor shown at once. Without `dew` they stay dry, for cans too small to show droplets. */
+export function useCanSwarm(capacity?: number, dew?: boolean) {
   const sources = useGLTF(MODELS, false, false)
   const anisotropy = useThree((state) => state.gl.capabilities.getMaxAnisotropy())
-  const swarm = useMemo(() => new CanSwarm(sources.map(({ scene }) => scene), anisotropy), [sources, anisotropy])
+  const swarm = useMemo(() => new CanSwarm(sources.map(({ scene }) => scene), anisotropy, capacity, dew), [sources, anisotropy, capacity, dew])
   useEffect(() => () => swarm.dispose(), [swarm])
   return swarm
 }
