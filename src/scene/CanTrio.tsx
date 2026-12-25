@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { easing } from 'maath'
 import { useMemo, useRef } from 'react'
 import { MathUtils, type Group } from 'three'
-import { FLAVORS } from '../config/flavors'
+import { HERO_FLAVORS } from '../config/flavors'
 import { getLayout, samplePose } from './composition'
 import { FloorReflection } from './FloorReflection'
 import { createGlass } from './glass'
@@ -11,10 +11,10 @@ import { prepareCan } from './prepareCan'
 import type { Quality } from './quality'
 import { rig } from './rig'
 
-const MODELS = FLAVORS.map((flavor) => flavor.model)
+const MODELS = HERO_FLAVORS.map((flavor) => flavor.model)
 useGLTF.preload(MODELS, false, false)
 
-const COUNT = FLAVORS.length
+const COUNT = HERO_FLAVORS.length
 const pose: number[] = []
 
 interface Props {
@@ -64,7 +64,7 @@ export function CanTrio({ active, quality, still }: Props) {
     <>
       {cans.map((can, index) => (
         <group
-          key={FLAVORS[index].id}
+          key={HERO_FLAVORS[index].id}
           ref={(node) => {
             groups.current[index] = node
           }}

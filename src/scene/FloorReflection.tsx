@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef, type RefObject } from 'react'
 import { Color, type Group, type Mesh, type ShaderMaterial } from 'three'
-import { FLAVORS } from '../config/flavors'
+import { HERO_FLAVORS } from '../config/flavors'
 import { FLOOR_Y } from './composition'
 
 const vertexShader = /* glsl */ `
@@ -31,7 +31,7 @@ const fragmentShader = /* glsl */ `
 export function FloorReflection({ cans }: { cans: RefObject<(Group | null)[]> }) {
   const meshes = useRef<(Mesh | null)[]>([])
   const uniforms = useMemo(
-    () => FLAVORS.map(({ floorTint }) => ({ uTint: { value: new Color(floorTint) }, uStrength: { value: 1 } })),
+    () => HERO_FLAVORS.map(({ floorTint }) => ({ uTint: { value: new Color(floorTint) }, uStrength: { value: 1 } })),
     [],
   )
 
@@ -49,7 +49,7 @@ export function FloorReflection({ cans }: { cans: RefObject<(Group | null)[]> })
     })
   })
 
-  return FLAVORS.map((flavor, index) => (
+  return HERO_FLAVORS.map((flavor, index) => (
     <mesh
       key={flavor.id}
       ref={(node) => {

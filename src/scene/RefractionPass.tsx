@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { easing } from 'maath'
 import { useEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, Color, HalfFloatType, type Mesh, type ShaderMaterial } from 'three'
-import { FLAVORS } from '../config/flavors'
+import { HERO_FLAVORS } from '../config/flavors'
 import { getLayout } from './composition'
 import { glassUniforms, LAYER_BACKDROP, LAYER_GLASS } from './rig'
 
@@ -64,11 +64,11 @@ export function RefractionPass({ active }: { active: number }) {
     samples: 2,
   })
   const quad = useRef<Mesh>(null)
-  const goal = useMemo(() => new Color(FLAVORS[active].glow.core), [active])
+  const goal = useMemo(() => new Color(HERO_FLAVORS[active].glow.core), [active])
   const uniforms = useMemo(
     () => ({
       uWord: { value: null },
-      uCore: { value: new Color(FLAVORS[0].glow.core) },
+      uCore: { value: new Color(HERO_FLAVORS[0].glow.core) },
       uEdge: { value: new Color('#160205') },
       uIvory: { value: new Color('#f4efe8') },
     }),
