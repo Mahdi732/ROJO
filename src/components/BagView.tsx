@@ -1,0 +1,215 @@
+import { ArrowLeft, ArrowRight, Minus, Plus, X } from 'lucide-react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type AnimationEvent } from 'react'
+import { FLAVORS } from '../config/flavors'
+import { addCans, clearCart, countCans, formatPrice, isFull, useCart, type Cart } from '../store/cart'
+import { SceneBoundary } from './SceneBoundary'
+
+const BagStage = lazy(() => import('../scene/packaging/BagStage'))
+
+const CANS_PER_BOX = 5
+const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`
+
+const STATUS = { packing: 'Packing order...', ready: 'Ready to ship', shipping: 'On its way' }
+
+/** Cart and Checkout: two steps over one 3D stage, in a native modal dialog. */
+export function BagView({ onClose }: { onClose: () => void }) {
+  const cart = useCart()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  const checkoutTitle = useRef<HTMLHeadingElement>(null)
+  const progress = useRef<HTMLSpanElement>(null)
+  const [closing, setClosing] = useState(false)
+  /** What is being packed. Set while in Checkout, frozen so a cleared cart does not show. */
+  const [order, setOrder] = useState<Cart | null>(null)
+  const [phase, setPhase] = useState<keyof typeof STATUS>('packing')
+  const [overflowing, setOverflowing] = useState(false)
+  const [ready, setReady] = useState(false)
+
+  const total = countCans(cart)
+  const orderTotal = countCans(order ?? cart)
+  const boxes = Math.ceil(orderTotal / CANS_PER_BOX)
+
+  useLayoutEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => element?.close()
+  }, [])
+
+  /** The order has left: empty the bag and fade back to the top of the page. */
+  const finish = () => {
+    clearCart()
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    setClosing(true)
+  }
+  const close = () => (phase === 'shipping' ? finish() : setClosing(true))
+
+  const backToFlavors = () => {
+    document.getElementById('flavors')?.scrollIntoView({ behavior: 'instant' })
+    setClosing(true)
+  }
+
+  const checkOut = () => {
+    setPhase('packing')
+    setOrder(cart)
+    checkoutTitle.current?.focus()
+  }
+
+  const removeOne = (id: string, count: number) => {
+    addCans(id, -1)
+    // The row is gone, and the focused button with it.
+    if (count === 1) title.current?.focus()
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="bag"
+      data-step={order ? 'checkout' : 'cart'}
+      data-closing={closing}
+      aria-labelledby={order ? 'checkout-title' : 'cart-title'}
+      onCancel={(event) => {
+        event.preventDefault()
+        close()
+      }}
+      onClose={() => {
+        if (!dialog.current?.open) onClose()
+      }}
+      onAnimationEnd={(event: AnimationEvent) => {
+        if (closing && event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="bag__stage" data-ready={ready} aria-hidden="true">
+        <SceneBoundary>
+          <Suspense fallback={null}>
+            <BagStage
+              cart={cart}
+              order={order}
+              shipping={phase === 'shipping'}
+              onOverflow={setOverflowing}
+              onProgress={(share) => progress.current?.style.setProperty('scale', `${share} 1`)}
+              onPacked={() => setPhase('ready')}
+              onShipped={finish}
+              onReady={() => setReady(true)}
+            />
+          </Suspense>
+        </SceneBoundary>
+        <span className="loader__track bag__loading" />
+      </div>
+
+      <button type="button" className="round bag__close" aria-label="Close" onClick={close}>
+        <X size={20} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+
+      <section className="cart" inert={order !== null} aria-labelledby="cart-title">
+        <p className="cart__brand" aria-hidden="true">
+          ROJO
+        </p>
+        <div className="cart__notes" role="status">
+          {overflowing && !order && ready && (
+            <>
+              <p className="cart__toast">Can your PC handle this much?</p>
+              <p className="cart__overflow">Cart overflowing</p>
+            </>
+          )}
+        </div>
+
+        <p className="cart__hint" data-ready={ready} aria-hidden="true">
+          Drag basket to turn &amp; shake
+        </p>
+
+        <div className="cart__panel">
+          <h2 id="cart-title" ref={title} className="cart__title" tabIndex={-1}>
+            Cart
+          </h2>
+          {total === 0 ? (
+            <div className="cart__empty">
+              <p>Your cart is empty</p>
+              <button type="button" onClick={backToFlavors}>
+                <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" />
+                Back to flavors
+              </button>
+            </div>
+          ) : (
+            <>
+              <ul className="cart__lines">
+                {Object.entries(cart).map(([id, count]) => {
+                  const name = FLAVORS.find((flavor) => flavor.id === id)?.name
+                  return (
+                    <li key={id}>
+                      <p className="cart__name">
+                        {id} · {name}
+                        <span>{plural(count, 'Can')}</span>
+                      </p>
+                      <div className="cart__stepper" role="group" aria-label={`${name} quantity`}>
+                        <button type="button" aria-label="Remove one" onClick={() => removeOne(id, count)}>
+                          <Minus size={16} strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Add one"
+                          disabled={isFull(count)}
+                          onClick={() => addCans(id, 1)}
+                        >
+                          <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      </div>
+                      <p className="cart__price">{formatPrice(count)}</p>
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className="cart__foot">
+                <p className="cart__total">
+                  <span>Total</span>
+                  <span>{formatPrice(total)}</span>
+                </p>
+                <button type="button" className="cart__checkout" onClick={checkOut}>
+                  Checkout
+                  <ArrowRight size={20} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="checkout" inert={order === null} aria-labelledby="checkout-title">
+        <button
+          type="button"
+          className="checkout__back"
+          disabled={phase === 'shipping'}
+          onClick={() => {
+            setOrder(null)
+            title.current?.focus()
+          }}
+        >
+          <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+          Cart
+        </button>
+        <h2 id="checkout-title" ref={checkoutTitle} className="checkout__title" tabIndex={-1}>
+          Checkout
+        </h2>
+        <div className="checkout__bar" data-phase={phase}>
+          <p className="checkout__count">
+            {plural(orderTotal, 'Can')} · {plural(boxes, 'Box', 'Boxes')}
+          </p>
+          <div className="checkout__status">
+            <p role="status">{STATUS[phase]}</p>
+            <span className="checkout__track">
+              <span ref={progress} />
+            </span>
+          </div>
+          <button
+            type="button"
+            className="checkout__order"
+            disabled={phase !== 'ready'}
+            onClick={() => setPhase('shipping')}
+          >
+            Place Order · {formatPrice(orderTotal)}
+          </button>
+        </div>
+      </section>
+    </dialog>
+  )
+}

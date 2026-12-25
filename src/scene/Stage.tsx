@@ -1,7 +1,7 @@
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useReducedMotion } from 'motion/react'
-import { Suspense, useRef, useState, type PointerEvent } from 'react'
+import { Suspense, useRef, type PointerEvent } from 'react'
 import { ACESFilmicToneMapping, MathUtils } from 'three'
 import { FLAVORS, HERO_FLAVORS } from '../config/flavors'
 import { Can } from './Can'
@@ -10,13 +10,13 @@ import { FloorReflection } from './FloorReflection'
 import { GlassRing } from './GlassRing'
 import { orbit } from './orbit'
 import { Plinths } from './Plinths'
-import { detectQuality } from './quality'
 import { RefractionPass } from './RefractionPass'
 import { LAYER_GLASS, rig } from './rig'
 import { Spotlight } from './Spotlight'
 import { StageRig } from './StageRig'
 import { SteadyClock } from './SteadyClock'
 import { StudioLighting } from './StudioLighting'
+import { getFrameBounds, useQuality } from './useQuality'
 
 interface Props {
   heroIndex: number
@@ -33,17 +33,8 @@ const stepWidth = () => MathUtils.clamp(window.innerWidth * 0.2, 150, 340)
 /** The one canvas behind both the hero and the flavor carousel. */
 export default function Stage({ heroIndex, flavorIndex, step, onStep, running }: Props) {
   const still = useReducedMotion() ?? false
-  const [quality, setQuality] = useState(detectQuality)
-  const [maxDpr, setMaxDpr] = useState(quality === 'high' ? 2 : 1.5)
+  const { quality, dpr, stepDown } = useQuality('journey')
   const grip = useRef({ x: 0, y: 0, dragX: 0, dragY: 0, turn: 0, lastX: 0, lastTime: 0, speed: 0 })
-
-  // Shed resolution first, then real refraction, if the device cannot keep up.
-  const stepDown = () => {
-    if (document.hidden) return
-    const dpr = Math.min(window.devicePixelRatio, maxDpr)
-    if (dpr > 1) setMaxDpr(dpr > 1.5 ? 1.5 : 1)
-    else setQuality('low')
-  }
 
   // The same drag tilts the hero trio, or turns the carousel, depending on scroll.
   const grab = (event: PointerEvent<HTMLDivElement>) => {
@@ -112,7 +103,7 @@ export default function Stage({ heroIndex, flavorIndex, step, onStep, running }:
     >
       <Canvas
         frameloop={running ? 'always' : 'never'}
-        dpr={[1, maxDpr]}
+        dpr={dpr}
         camera={{ fov: CAMERA_FOV, position: [0, 0, CAMERA_Z], near: 4, far: 60 }}
         gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl, camera }) => {
@@ -122,7 +113,7 @@ export default function Stage({ heroIndex, flavorIndex, step, onStep, running }:
         }}
       >
         <SteadyClock />
-        <PerformanceMonitor bounds={() => [40, 60]} onDecline={stepDown} />
+        <PerformanceMonitor bounds={getFrameBounds} onDecline={stepDown} />
         <StageRig heroIndex={heroIndex} step={step} still={still} />
         <StudioLighting />
 

@@ -1,6 +1,8 @@
 import { ArrowLeft, Minus, Plus, X } from 'lucide-react'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type AnimationEvent } from 'react'
 import { FLAVORS, SPECS, type Flavor } from '../config/flavors'
+import { addCans } from '../store/cart'
+import { BagCount } from './BagCount'
 import { SceneBoundary } from './SceneBoundary'
 
 const ExploreCan = lazy(() => import('../scene/ExploreCan'))
@@ -11,14 +13,15 @@ const MAX_QUANTITY = 12
 interface Props {
   flavor: Flavor
   onClose: () => void
+  onOpenBag: () => void
 }
 
 /** A native modal dialog, so focus trapping, ESC and focus return come built in. */
-export function ExploreView({ flavor, onClose }: Props) {
+export function ExploreView({ flavor, onClose, onOpenBag }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const leaders = useRef<SVGSVGElement>(null)
   const [closing, setClosing] = useState(false)
-  const [requested, setRequested] = useState(false)
+  const [added, setAdded] = useState(false)
   const [quantity, setQuantity] = useState(1)
 
   // Layout effect: it must close while still in the page to hand focus back.
@@ -106,8 +109,14 @@ export function ExploreView({ flavor, onClose }: Props) {
       </div>
 
       <div className="explore__actions">
-        {/* Stub: the bag itself arrives in a later phase. */}
-        <button type="button" className="dock__cta explore__add" onClick={() => setRequested(true)}>
+        <button
+          type="button"
+          className="dock__cta explore__add"
+          onClick={() => {
+            addCans(flavor.id, quantity)
+            setAdded(true)
+          }}
+        >
           Add to bag
         </button>
         <div className="quantity" role="group" aria-label="Quantity">
@@ -130,7 +139,11 @@ export function ExploreView({ flavor, onClose }: Props) {
           </button>
         </div>
         <p className="explore__status" role="status">
-          {requested && 'The bag opens soon.'}
+          {added && (
+            <button type="button" onClick={onOpenBag}>
+              Bag <BagCount />
+            </button>
+          )}
         </p>
       </div>
     </dialog>

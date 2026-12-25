@@ -167,6 +167,7 @@ export function Ingredients({ arrangement, quality, still, closing, leaders }: P
   const { width, height } = useThree((state) => state.size)
   const groups = useRef<(Group | null)[]>([])
   const reach = useRef(0)
+  const { unit } = useMemo(() => getExploreLayout(width, height), [width, height])
 
   useEffect(() => {
     const svg = leaders.current
@@ -181,7 +182,6 @@ export function Ingredients({ arrangement, quality, still, closing, leaders }: P
       ? 1
       : MathUtils.clamp(reach.current + (closing ? -delta * 3.4 : delta * 0.72), 0, 1)
     const time = still ? 0 : clock.elapsedTime
-    const { unit } = getExploreLayout(width, height)
 
     groups.current.forEach((group, index) => {
       if (!group) return
