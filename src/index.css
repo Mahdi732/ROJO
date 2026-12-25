@@ -1,0 +1,446 @@
+@property --glow-core {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b80d18;
+}
+@property --glow-mid {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9e0b14;
+}
+
+:root {
+  --ivory: #f4efe8;
+  --oxblood: #160205;
+  --crimson-ink: #6d0a10;
+  --gutter: clamp(20px, 3.1vw, 64px);
+  --nav-height: clamp(60px, 4.7vw, 92px);
+  --sans: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Geist Mono Variable', ui-monospace, Consolas, monospace;
+
+  color: var(--ivory);
+  background: var(--oxblood);
+  font-family: var(--sans);
+  font-stretch: 108%;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  font-stretch: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* ---------- Stage ---------- */
+
+.hero {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 360px;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--oxblood);
+  transition:
+    --glow-core 1.1s ease,
+    --glow-mid 1.1s ease;
+}
+
+.hero__backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    /* floor glow below the cans */
+    radial-gradient(
+      ellipse 46% 20% at 50% 101%,
+      color-mix(in srgb, var(--glow-mid) 62%, transparent),
+      transparent 100%
+    ),
+    /* studio horizon */
+    linear-gradient(to bottom, transparent 58%, rgb(18 1 4 / 0.5) 78%, rgb(18 1 4 / 0.28) 100%),
+    radial-gradient(
+      ellipse 58% 82% at 56% 46%,
+      var(--glow-core) 0%,
+      var(--glow-mid) 26%,
+      color-mix(in srgb, var(--glow-mid) 52%, var(--oxblood)) 54%,
+      color-mix(in srgb, var(--glow-mid) 16%, var(--oxblood)) 80%,
+      var(--oxblood) 100%
+    );
+}
+
+/* Fine grain keeps the dark gradient velvety instead of banded. */
+.hero__backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.wordmark {
+  position: absolute;
+  top: calc(var(--nav-height) + 2.9vw);
+  left: 0;
+  right: 0.9vw; /* optical centering: R and O have unequal side bearings */
+  text-align: center;
+  font-size: 30vw;
+  font-weight: 730;
+  font-stretch: 114.5%;
+  letter-spacing: -0.02em;
+  /* Trim the line box to cap height so `top` positions the letters themselves. */
+  line-height: 0.69;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.wordmark i {
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+/* ---------- Overlay ---------- */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.overlay a,
+.overlay button {
+  pointer-events: auto;
+}
+
+.navbar {
+  position: absolute;
+  top: 0;
+  left: var(--gutter);
+  right: var(--gutter);
+  height: var(--nav-height);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  border-bottom: 1px solid rgb(244 239 232 / 0.42);
+  font-size: clamp(14px, 1.06vw, 20px);
+  font-weight: 550;
+}
+
+.navbar__brand {
+  justify-self: start;
+  font-size: clamp(22px, 1.95vw, 36px);
+  font-weight: 800;
+  font-stretch: 118%;
+  letter-spacing: -0.02em;
+}
+
+.navbar__links {
+  display: flex;
+  gap: clamp(16px, 3.3vw, 64px);
+}
+
+.navbar__links a,
+.navbar__bag {
+  transition: opacity 0.2s;
+}
+
+.navbar__links a:hover,
+.navbar__bag:hover {
+  opacity: 0.68;
+}
+
+.navbar__bag {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  min-height: 44px;
+}
+
+.panel {
+  position: absolute;
+  left: var(--gutter);
+  bottom: clamp(24px, 3.7vw, 72px);
+}
+
+.panel__meta,
+.switcher__hint,
+.loader__label {
+  font-family: var(--mono);
+  font-size: clamp(12px, 0.9vw, 16px);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.panel__name {
+  margin-top: 0.28em;
+  font-size: clamp(30px, 2.95vw, 56px);
+  font-weight: 750;
+  font-stretch: 114%;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.panel__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  margin-top: clamp(16px, 1.7vw, 30px);
+  padding: 0.85em 1.35em;
+  border-radius: 10px;
+  background: var(--ivory);
+  color: var(--crimson-ink);
+  font-size: clamp(15px, 1.24vw, 22px);
+  font-weight: 650;
+  transition: background 0.2s;
+}
+
+.panel__cta svg {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.panel__cta:hover {
+  background: #fff;
+}
+
+.panel__cta:hover svg {
+  transform: translate(2px, -2px);
+}
+
+.switcher {
+  position: absolute;
+  right: var(--gutter);
+  bottom: clamp(24px, 4.6vw, 88px);
+  text-align: right;
+}
+
+.switcher__buttons {
+  display: flex;
+  gap: clamp(10px, 1.15vw, 22px);
+}
+
+.switcher__button {
+  width: clamp(44px, 3.25vw, 60px);
+  aspect-ratio: 1;
+  border: 1.5px solid rgb(244 239 232 / 0.85);
+  border-radius: 50%;
+  font-size: clamp(14px, 1.15vw, 20px);
+  font-weight: 600;
+  transition:
+    background 0.35s,
+    color 0.35s,
+    border-color 0.35s;
+}
+
+.switcher__button:hover {
+  background: rgb(244 239 232 / 0.14);
+}
+
+.switcher__button[aria-pressed='true'] {
+  background: var(--ivory);
+  border-color: var(--ivory);
+  color: var(--crimson-ink);
+}
+
+.switcher__button:focus-visible {
+  border-radius: 50%;
+}
+
+.switcher__hint {
+  margin-top: 1.6em;
+}
+
+/* ---------- Loading ---------- */
+
+.loader,
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: radial-gradient(ellipse 60% 70% at 50% 50%, #4a070d, var(--oxblood) 100%);
+}
+
+.loader {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+}
+
+.loader__brand {
+  font-size: 34px;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.02em;
+}
+
+.loader__track {
+  position: relative;
+  width: 148px;
+  height: 1px;
+  overflow: hidden;
+  background: rgb(244 239 232 / 0.22);
+}
+
+.loader__track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ivory);
+  animation: loader-sweep 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.veil {
+  pointer-events: none;
+  animation: veil-lift 0.9s 0.15s ease-out both;
+}
+
+@keyframes loader-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes veil-lift {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 640px) {
+  .navbar {
+    font-size: clamp(12.5px, 3.5vw, 15px);
+  }
+
+  .navbar__brand {
+    font-size: 19px;
+  }
+
+  .navbar__links {
+    gap: clamp(10px, 3.4vw, 20px);
+  }
+
+  .navbar__links a {
+    padding-block: 12px;
+    white-space: nowrap;
+  }
+
+  .wordmark {
+    top: calc(var(--nav-height) + 20px);
+  }
+
+  .panel__cta {
+    min-height: 44px;
+    padding: 0 1em;
+    font-size: 14px;
+  }
+
+  .panel__cta svg {
+    width: 18px;
+  }
+  .navbar__bag-word {
+    display: none;
+  }
+
+  .navbar__bag {
+    gap: 0.4em;
+  }
+
+  .panel {
+    right: var(--gutter);
+  }
+
+  .switcher {
+    bottom: 24px;
+  }
+
+  .switcher__buttons {
+    gap: 8px;
+  }
+
+  /* The caption lines up with the metadata row, clear of the flavor name. */
+  .switcher__hint {
+    position: absolute;
+    right: 0;
+    bottom: 104px;
+    margin: 0;
+    white-space: nowrap;
+  }
+}
+
+/* Phones held sideways: keep the panel clear of the bottom edge */
+@media (max-height: 480px) {
+  .panel,
+  .switcher {
+    bottom: 16px;
+  }
+
+  .panel__name {
+    font-size: 26px;
+  }
+
+  .panel__cta {
+    margin-top: 10px;
+    padding-block: 0.6em;
+  }
+
+  .switcher__hint {
+    margin-top: 0.8em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .panel__cta svg {
+    transition: none;
+  }
+}
