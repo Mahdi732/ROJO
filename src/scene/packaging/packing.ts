@@ -1,4 +1,4 @@
-import { CubicBezierCurve3, Euler, MathUtils, Quaternion, Vector3 } from 'three'
+import { CubicBezierCurve3, MathUtils, Quaternion, Vector3 } from 'three'
 
 /**
  * The whole packing sequence as a function of time: where every box and can is
@@ -14,10 +14,8 @@ const BOX_HEIGHT = 0.087
 /** Slot centers across the tray, and the molded seat a can rests on. */
 const SLOT_PITCH = 0.078
 const SEAT = 0.009
-/** Lies down lid forward, then rolls the label up from the bottom of the tray. */
-const LYING = new Quaternion()
-  .setFromEuler(new Euler(Math.PI / 2, 0, 0))
-  .multiply(new Quaternion().setFromEuler(new Euler(0, Math.PI, 0)))
+/** On its back: lid to the rear, label up and the right way round for the camera. */
+const LYING = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2)
 
 /** The clip is 3 s long; this plays it in about 2.2. */
 const CLOSE_CLIP = 3
@@ -45,6 +43,8 @@ interface BoxPlan {
 
 export interface Plan {
   boxes: BoxPlan[]
+  /** Cans shown being packed. */
+  cans: number
   pace: number
   end: number
 }
@@ -54,7 +54,8 @@ const easeOut = (t: number) => 1 - (1 - t) ** 4
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2)
 
 const SPOT_IN = 1
-const FLIGHT = 1
+/** Seconds a can is in the air, at normal pace. */
+export const FLIGHT = 1
 const GAP = 0.36
 const MOVE = 1
 const DEPART = 1.7
@@ -87,15 +88,15 @@ export function planPacking(counts: number[], narrow: boolean): Plan {
   const boxes = loads.map((load, index): BoxPlan => {
     const last = index === loads.length - 1
     const at: Spot = pair
-      ? { x: index === 0 ? 0.31 : -0.29, y: 0, z: index === 0 ? -0.02 : 0.04, yaw: index === 0 ? -0.3 : 0.26 }
+      ? { x: index === 0 ? -0.3 : 0.3, y: 0, z: 0.01, yaw: index === 0 ? 0.26 : -0.26 }
       : { x: 0, y: 0, z: 0.06, yaw: count === 1 ? 0.24 : 0.12 }
-    const side = pair && index === 1 ? -1 : 1
+    const side = pair && index === 0 ? -1 : 1
     const arrive = pair ? 0.35 + index * 0.18 : ready
     const first = Math.max(ready, arrive) + (SPOT_IN * (pair && index > 0 ? 0 : 0.85)) / pace
     const launches = load.map((_, can) => first + (can * GAP) / pace)
     const close = launches[launches.length - 1] + (FLIGHT + 0.12) / pace
     const closed = close + CLOSE_CLIP / CLOSE_SPEED / pace
-    ready = closed + (pair ? -0.5 : 0.2) / pace
+    ready = closed + (pair ? 0 : 0.2) / pace
 
     let then: Spot | null = null
     if (!last && !pair) {
@@ -108,7 +109,7 @@ export function planPacking(counts: number[], narrow: boolean): Plan {
     }
     return { cans: load, arrive, launches, close, closed, from: { ...at, x: side * 2.2, yaw: at.yaw + side * 0.3 }, at, then }
   })
-  return { boxes, pace, end: boxes[boxes.length - 1].closed + 0.15 }
+  return { boxes, cans: loads.reduce((sum, load) => sum + load.length, 0), pace, end: boxes[boxes.length - 1].closed + 0.15 }
 }
 
 /** Seconds the boxes take to leave once the order is placed. */
@@ -164,13 +165,14 @@ export function placeCan(plan: Plan, boxIndex: number, slot: number, time: numbe
   rotation.multiplyQuaternions(turn, LYING)
   if (share >= 1) return 1
 
-  // Up from the front right, over the edge, then straight down into the cradle.
+  // Up from the front, on the box's own side, over the edge, then straight down into the cradle.
+  const side = plan.boxes[boxIndex].at.x < 0 ? -1 : 1
   path.v3.copy(position)
   path.v2.copy(position).setY(position.y + 0.28)
-  path.v0.set(box.position.x + 0.4, 0.3, box.position.z + 0.2)
-  path.v1.set(box.position.x + 0.34, 0.5, box.position.z + 0.18)
+  path.v0.set(box.position.x + side * 0.4, 0.3, box.position.z + 0.2)
+  path.v1.set(box.position.x + side * 0.34, 0.5, box.position.z + 0.18)
   path.getPoint(easeInOut(share), position)
-  upright.setFromAxisAngle(UP, box.yaw + 0.25 - (1 - share) * 1.6)
+  upright.setFromAxisAngle(UP, box.yaw + side * (0.25 - (1 - share) * 1.6))
   rotation.slerp(upright, 1 - MathUtils.smootherstep(share, 0.3, 0.78))
   return share
 }

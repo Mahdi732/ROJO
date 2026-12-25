@@ -132,7 +132,7 @@ export function ExploreSet({ studio, sheen, rim, still }: Props) {
       <directionalLight position={[-7, 1, -4]} intensity={0.25} color="#ff6a58" />
 
       {/* A dark room: only the softboxes below show up in ice, juice and metal. */}
-      <Environment resolution={512} frames={1}>
+      <Environment resolution={256} frames={1}>
         <Lightformer form="rect" intensity={4} position={[-1.5, 8, -3]} scale={[6, 5, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={6} color="#eef5ff" position={[-7, 1.5, 3]} scale={[1.2, 9, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={5.5} color="#eef5ff" position={[7, 2, 2]} scale={[1.1, 9, 1]} target={[0, 0, 0]} />

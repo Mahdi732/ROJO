@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three'
+import { BasketMotion } from './basketMotion'
 
 /**
  * Cans tumbling into, and over the edge of, the shopping basket. A small
@@ -6,6 +7,10 @@ import { Quaternion, Vector3 } from 'three'
  * cylinder against the floor and walls, and a capsule against other cans and
  * the basket's rounded rim. Many tiny substeps keep the pile quiet without an
  * engine, and cans that stop moving go to sleep.
+ *
+ * The basket itself moves. Its walls are tested in the basket's own frame, and
+ * every contact knows how fast the wall under it is travelling, so slosh,
+ * centrifugal push and spills follow from the motion instead of being faked.
  */
 export const CAN = { radius: 0.033, half: 0.073 }
 
@@ -33,8 +38,11 @@ const CAPSULE = 0.046
 /** Cans in the basket from which new ones slide off the pile. */
 const FULL = 14
 /** Loose cans slow down before they roll out of the picture. */
-const MAX_ROLL = 0.55
-const REACH = [0.255, 0.19] as const
+const MAX_ROLL = 0.7
+const REACH = [0.29, 0.26] as const
+const MAX_SPEED = 2.6
+/** How much harder than real life a jolt of the basket hits the cans in it. */
+const JOLT = 0.35
 
 const INVERSE_AXIAL = 2 / CAN.radius ** 2
 const INVERSE_ACROSS = 12 / (3 * CAN.radius ** 2 + (2 * CAN.half) ** 2)
@@ -55,6 +63,8 @@ export interface Body {
   /** 1 is solid. Falls to 0 while the can is lifted out. */
   fade: number
   leaving: boolean
+  /** Which side of the walls it is on. Only changes above the rim, so nothing passes through. */
+  inside: boolean
 }
 
 interface Contact {
@@ -64,6 +74,8 @@ interface Contact {
   armA: Vector3
   armB: Vector3
   normal: Vector3
+  /** Velocity of the wall touched; zero for the floor. */
+  surface: Vector3
   push: number
   approach: number
 }
@@ -85,6 +97,18 @@ const a1 = new Vector3()
 const b0 = new Vector3()
 const b1 = new Vector3()
 const dq = new Quaternion()
+const edge = new Vector3()
+const flat = new Vector3()
+const across = new Vector3()
+const local = new Vector3()
+const localAxis = new Vector3()
+const still = new Vector3()
+const wallSpeed = new Vector3()
+const jolt = new Vector3()
+
+/** What a can's edge can be pressed against. All but the ground move with the basket. */
+type Face = 'ground' | 'floor' | 'wallX' | 'wallZ' | 'outerX' | 'outerZ'
+const LEAN = Math.hypot(1, SLOPE)
 
 const innerX = (y: number) => BASE[0] + SLOPE * (Math.min(y, THROAT) - FLOOR)
 const innerZ = (y: number) => BASE[1] + SLOPE * (Math.min(y, THROAT) - FLOOR)
@@ -178,6 +202,7 @@ const speedAt = (body: Body, arm: Vector3, target: Vector3) =>
   target.crossVectors(body.spin, arm).add(body.velocity)
 
 export class BasketPhysics {
+  readonly basket = new BasketMotion()
   bodies: Body[] = []
   /** Cans about to fall, one after another. */
   private queue: number[] = []
@@ -186,20 +211,21 @@ export class BasketPhysics {
   private used = 0
   private remainder = 0
   private nextKey = 0
-  private near: [Body, Body][] = []
+  private near: Body[] = []
+  private active: Body[] = []
 
   /** Cans lying outside the basket. */
   get spilled() {
-    return this.bodies.filter((body) => !body.leaving && this.isOutside(body)).length
+    let count = 0
+    for (const body of this.bodies) if (!body.leaving && !body.inside) count++
+    return count
   }
 
-  /** Cans still waiting, falling or rolling. */
+  /** Anything still waiting, falling, rolling or being shaken. */
   get busy() {
-    return this.queue.length > 0 || this.bodies.some((body) => !body.asleep)
-  }
-
-  private isOutside({ position: { x, y, z } }: Body) {
-    return y < RIM_TOP && (Math.abs(x) > RIM_AT[0] || Math.abs(z) > RIM_AT[1])
+    if (this.queue.length > 0 || this.basket.moving) return true
+    for (const body of this.bodies) if (!body.asleep || body.fade < 1) return true
+    return false
   }
 
   drop(flavor: number) {
@@ -207,7 +233,7 @@ export class BasketPhysics {
   }
 
   private release(flavor: number) {
-    const crowd = this.bodies.filter((body) => !body.leaving && !this.isOutside(body)).length
+    const crowd = this.bodies.filter((body) => !body.leaving && body.inside).length
     // Over a full basket cans land off-center, towards the front and sides, and slide off the pile.
     const full = crowd >= FULL
     // The first can too many always goes over; after that, some still find a place on top.
@@ -219,13 +245,16 @@ export class BasketPhysics {
     const z = full ? 0.03 + Math.random() * 0.06 : (Math.random() - 0.5) * 0.13
     const rotation = new Quaternion().setFromAxisAngle(new Vector3(Math.cos(heading), 0, Math.sin(heading)), lean)
     rotation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (Math.random() - 0.5) * 1.6))
-    const position = new Vector3(x, 0.56, z)
+    // Aimed at the basket wherever it has been turned to.
+    const position = new Vector3(x, 0, z).applyQuaternion(this.basket.rotation).add(this.basket.position).setY(0.56)
+    const velocity = new Vector3(full ? side * (over ? 0.3 : 0.2) : 0, 0, full ? (over ? 0.3 : 0.2) : 0)
+    velocity.applyQuaternion(this.basket.rotation).setY(-0.9)
     this.bodies.push({
       key: this.nextKey++,
       flavor,
       position,
       rotation,
-      velocity: new Vector3(full ? side * (over ? 0.3 : 0.2) : 0, -0.9, full ? (over ? 0.3 : 0.2) : 0),
+      velocity,
       spin: new Vector3((Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.5),
       axis: new Vector3(0, 1, 0).applyQuaternion(rotation),
       lastPosition: position.clone(),
@@ -234,6 +263,7 @@ export class BasketPhysics {
       calm: 0,
       fade: 0,
       leaving: false,
+      inside: true,
     })
   }
 
@@ -248,7 +278,7 @@ export class BasketPhysics {
     let best = -Infinity
     for (const body of this.bodies) {
       if (body.leaving || body.flavor !== flavor) continue
-      const score = body.position.y + (this.isOutside(body) ? 1 : 0)
+      const score = body.position.y + (body.inside ? 0 : 1)
       if (score > best) [best, pick] = [score, body]
     }
     if (!pick) return
@@ -286,55 +316,85 @@ export class BasketPhysics {
         this.pause = STAGGER
       }
     }
+    let gone = false
     for (const body of this.bodies) {
       if (body.leaving) {
         body.velocity.y = Math.min(0.7, body.velocity.y + delta * 3)
         body.position.addScaledVector(body.velocity, delta)
         body.fade -= delta * 3
+        gone ||= body.fade <= 0
       } else body.fade = Math.min(1, body.fade + delta * 7)
     }
-    this.bodies = this.bodies.filter((body) => !body.leaving || body.fade > 0)
+    if (gone) this.bodies = this.bodies.filter((body) => !body.leaving || body.fade > 0)
 
     this.remainder += delta
-    const active = this.bodies.filter((body) => !body.leaving)
-    if (active.every((body) => body.asleep)) {
+    this.basket.steer(delta)
+    const { active } = this
+    active.length = 0
+    let awake = this.basket.moving
+    for (const body of this.bodies) {
+      if (body.leaving) continue
+      active.push(body)
+      if (this.basket.moving) this.rouse(body)
+      if (!body.asleep) awake = true
+    }
+    if (!awake) {
       this.remainder = 0
       return
     }
-    this.findNeighbors(active)
+    this.findNeighbors()
     let substeps = 0
     while (this.remainder >= STEP) {
       this.remainder -= STEP
-      if (substeps++ < MAX_SUBSTEPS) this.substep(active)
+      if (substeps++ < MAX_SUBSTEPS) this.substep()
     }
-    for (const body of active) this.rest(body, delta)
+    if (!this.basket.moving) for (const body of active) this.rest(body, delta)
   }
 
-  private findNeighbors(active: Body[]) {
-    this.near.length = 0
+  private rouse(body: Body) {
+    if (!body.asleep) return
+    body.asleep = false
+    body.calm = 0
+    body.lastPosition.copy(body.position)
+    body.lastRotation.copy(body.rotation)
+  }
+
+  /** Pairs close enough to touch this frame, flattened to avoid garbage. */
+  private findNeighbors() {
+    const { active, near } = this
+    near.length = 0
     const range = 2 * (CAPSULE + CAN.radius) + 0.05
     for (let i = 0; i < active.length; i++) {
+      const a = active[i]
       for (let j = i + 1; j < active.length; j++) {
-        const [a, b] = [active[i], active[j]]
+        const b = active[j]
         if (a.asleep && b.asleep) continue
-        if (a.position.distanceToSquared(b.position) < range * range) this.near.push([a, b])
+        if (a.position.distanceToSquared(b.position) < range * range) near.push(a, b)
       }
     }
   }
 
-  private substep(active: Body[]) {
+  private substep() {
+    const { active, near, basket } = this
     this.used = 0
+    basket.step(STEP)
+    jolt.copy(basket.acceleration).multiplyScalar(-JOLT * STEP)
     for (const body of active) {
       if (body.asleep) continue
       const { position, rotation, velocity, spin } = body
       velocity.y += GRAVITY * STEP
+      if (body.inside && basket.moving) velocity.add(jolt)
+      velocity.clampLength(0, MAX_SPEED)
       body.lastPosition.copy(position)
       body.lastRotation.copy(rotation)
       position.addScaledVector(velocity, STEP)
       rotate(body, v3.copy(spin).multiplyScalar(STEP))
     }
 
-    for (const [a, b] of this.near) {
+    wallSpeed.copy(still)
+    for (let index = 0; index < near.length; index += 2) {
+      const a = near[index]
+      const b = near[index + 1]
       if (a.asleep && b.asleep) continue
       a0.copy(a.position).addScaledVector(a.axis, -CAPSULE)
       a1.copy(a.position).addScaledVector(a.axis, CAPSULE)
@@ -358,15 +418,22 @@ export class BasketPhysics {
       if (body.asleep) continue
       // Rolling resistance on the floor, and stronger still near the edge of the picture.
       const { x, y, z } = body.position
-      const outside = this.isOutside(body)
-      const loose = outside && y < CAN.half
       const pace = Math.hypot(body.velocity.x, body.velocity.z)
-      if (outside && pace > MAX_ROLL) {
+      if (!body.inside && pace > MAX_ROLL) {
         body.velocity.x *= MAX_ROLL / pace
         body.velocity.z *= MAX_ROLL / pace
       }
-      const strayed = Math.max(0, Math.abs(x) - REACH[0], z - REACH[1], -z - REACH[1])
-      const drag = loose ? 3.2 + strayed * 420 : 0.35
+      let drag = 0.35
+      if (!body.inside && y < CAN.half) {
+        drag = 3.2
+      }
+      if (!body.inside) {
+        // Cans heading out of the picture run into ever thicker air; the way back is free.
+        const strayX = Math.max(0, Math.abs(x) - REACH[0])
+        const strayZ = Math.max(0, Math.abs(z) - REACH[1])
+        if (x * body.velocity.x > 0) body.velocity.x *= Math.max(0.5, 1 - strayX * 2)
+        if (z * body.velocity.z > 0) body.velocity.z *= Math.max(0.5, 1 - strayZ * 2)
+      }
       body.velocity.multiplyScalar(1 - Math.min(0.5, drag * STEP))
       body.spin.multiplyScalar(1 - Math.min(0.5, (drag + 0.5) * STEP))
     }
@@ -384,74 +451,103 @@ export class BasketPhysics {
     this.solve(a, b, depth)
   }
 
-  /** The can's edge against a flat surface: `depthAt` says how far a point is behind it. */
-  private pressFlat(body: Body, center: Vector3, depthAt: (p: Vector3) => number) {
+  /** How far a point is behind a face of the basket, or below the ground. */
+  private depthAt(face: Face, side: number, world: Vector3) {
+    if (face === 'ground') return -world.y
+    const { x, y, z } = this.basket.toLocal(point.copy(world))
+    if (face === 'floor') return FLOOR - y
+    if (y > RIM_Y) return 0
+    if (face === 'wallX') return (side * x - innerX(y)) / LEAN
+    if (face === 'wallZ') return (side * z - innerZ(y)) / LEAN
+    const behindX = innerX(y) + WALL - Math.abs(x)
+    const behindZ = innerZ(y) + WALL - Math.abs(z)
+    return behindX > 0 && behindZ > 0 ? Math.min(face === 'outerX' ? behindX : behindZ, 0.01) : 0
+  }
+
+  private pressEdge(body: Body, face: Face, side: number) {
+    const depth = this.depthAt(face, side, edge)
+    if (depth <= 0) return
+    if (face === 'ground') wallSpeed.copy(still)
+    else this.basket.velocityAt(edge, wallSpeed)
+    this.solve(body, null, depth, armA.subVectors(edge, body.position))
+  }
+
+  /** One end of the can, centered at `center`, against a flat face with `normal`. */
+  private pressFlat(body: Body, center: Vector3, face: Face, side = 1) {
     const facing = normal.dot(body.axis)
     if (Math.abs(facing) > 0.985) {
       // Standing on end: three points around the edge keep it upright.
-      const flat = v1.set(1, 0, 0).applyQuaternion(body.rotation)
-      const across = v2.crossVectors(body.axis, flat)
-      const points = [0, 1, 2].map((index) => {
+      flat.set(1, 0, 0).applyQuaternion(body.rotation)
+      across.crossVectors(body.axis, flat)
+      for (let index = 0; index < 3; index++) {
         const angle = (index * Math.PI * 2) / 3
-        return center
-          .clone()
+        edge
+          .copy(center)
           .addScaledVector(flat, Math.cos(angle) * CAN.radius)
           .addScaledVector(across, Math.sin(angle) * CAN.radius)
-      })
-      for (const edge of points) {
-        const depth = depthAt(edge)
-        if (depth > 0) this.solve(body, null, depth, armA.subVectors(edge, body.position))
+        this.pressEdge(body, face, side)
       }
       return
     }
     v1.copy(normal).addScaledVector(body.axis, -facing).normalize()
-    point.copy(center).addScaledVector(v1, -CAN.radius)
-    const depth = depthAt(point)
-    if (depth > 0) this.solve(body, null, depth, armA.subVectors(point, body.position))
+    edge.copy(center).addScaledVector(v1, -CAN.radius)
+    this.pressEdge(body, face, side)
   }
 
   private meetBasket(body: Body) {
-    for (const end of [-1, 1]) {
+    const { basket } = this
+    basket.toLocal(local.copy(body.position))
+    const above = local.y > RIM_Y
+    if (above) body.inside = Math.abs(local.x) < RIM_AT[0] && Math.abs(local.z) < RIM_AT[1]
+    const nearby = Math.hypot(local.x, local.z) < 0.4 && local.y < RIM_TOP + CAN.half + CAN.radius
+
+    for (let end = -1; end <= 1; end += 2) {
       cap.copy(body.position).addScaledVector(body.axis, end * CAN.half)
-      const inside = Math.abs(cap.x) < RIM_AT[0] && Math.abs(cap.z) < RIM_AT[1]
-      const ground = inside ? FLOOR : 0
-      if (cap.y < ground + CAN.radius + 0.002) {
+      if (cap.y < CAN.radius + 0.002) {
         normal.set(0, 1, 0)
-        this.pressFlat(body, cap, (p) => ground - p.y)
+        this.pressFlat(body, cap, 'ground')
       }
-      if (cap.y > RIM_TOP + CAN.radius) continue
+      if (!nearby) continue
+      const { x, y, z } = basket.toLocal(v4.copy(cap))
+      if (y > RIM_TOP + CAN.radius) continue
+      const inside = above ? Math.abs(x) < RIM_AT[0] && Math.abs(z) < RIM_AT[1] : body.inside
       if (inside) {
-        const lean = Math.hypot(1, SLOPE)
-        if (Math.abs(cap.x) > 0.12) {
-          const side = Math.sign(cap.x)
-          normal.set(-side, SLOPE, 0).divideScalar(lean)
-          this.pressFlat(body, cap, (p) => (p.y > RIM_Y ? 0 : (side * p.x - innerX(p.y)) / lean))
+        if (y < FLOOR + CAN.radius + 0.002) {
+          basket.turn(normal.set(0, 1, 0))
+          this.pressFlat(body, cap, 'floor')
         }
-        if (Math.abs(cap.z) > 0.05) {
-          const side = Math.sign(cap.z)
-          normal.set(0, SLOPE, -side).divideScalar(lean)
-          this.pressFlat(body, cap, (p) => (p.y > RIM_Y ? 0 : (side * p.z - innerZ(p.y)) / lean))
+        if (Math.abs(x) > 0.12) {
+          basket.turn(normal.set(-Math.sign(x), SLOPE, 0).divideScalar(LEAN))
+          this.pressFlat(body, cap, 'wallX', Math.sign(x))
+        }
+        if (Math.abs(z) > 0.05) {
+          basket.turn(normal.set(0, SLOPE, -Math.sign(z)).divideScalar(LEAN))
+          this.pressFlat(body, cap, 'wallZ', Math.sign(z))
         }
       } else {
-        const gapX = Math.abs(cap.x) - innerX(cap.y) - WALL
-        const gapZ = Math.abs(cap.z) - innerZ(cap.y) - WALL
+        const gapX = Math.abs(x) - innerX(y) - WALL
+        const gapZ = Math.abs(z) - innerZ(y) - WALL
         if (Math.max(gapX, gapZ) > CAN.radius) continue
-        const [acrossX, side] = gapX > gapZ ? [true, Math.sign(cap.x)] : [false, Math.sign(cap.z)]
-        normal.set(acrossX ? side : 0, 0, acrossX ? 0 : side)
-        this.pressFlat(body, cap, (p) => {
-          if (p.y > RIM_Y) return 0
-          const x = innerX(p.y) + WALL - Math.abs(p.x)
-          const z = innerZ(p.y) + WALL - Math.abs(p.z)
-          return x > 0 && z > 0 ? Math.min(acrossX ? x : z, 0.01) : 0
-        })
+        if (gapX > gapZ) basket.turn(normal.set(Math.sign(x), 0, 0))
+        else basket.turn(normal.set(0, 0, Math.sign(z)))
+        this.pressFlat(body, cap, gapX > gapZ ? 'outerX' : 'outerZ')
       }
     }
-    if (body.position.y > RIM_TOP + CAN.half + CAN.radius) return
-    for (const [from, to, radius] of BARS) {
-      a0.copy(body.position).addScaledVector(body.axis, -0.062)
-      a1.copy(body.position).addScaledVector(body.axis, 0.062)
-      closest(a0, a1, from, to)
-      this.touch(body, null, CAN.radius, radius)
+    if (!nearby) return
+    localAxis.copy(body.axis)
+    basket.unturn(localAxis)
+    for (let index = 0; index < BARS.length; index++) {
+      const bar = BARS[index]
+      basket.toLocal(local.copy(body.position))
+      a0.copy(local).addScaledVector(localAxis, -0.062)
+      a1.copy(local).addScaledVector(localAxis, 0.062)
+      closest(a0, a1, bar[0], bar[1])
+      const reach = CAN.radius + bar[2]
+      if (onA.distanceToSquared(onB) >= reach * reach) continue
+      basket.toWorld(onA)
+      basket.toWorld(onB)
+      basket.velocityAt(onB, wallSpeed)
+      this.touch(body, null, CAN.radius, bar[2])
     }
   }
 
@@ -462,7 +558,7 @@ export class BasketPhysics {
     if (give === 0) return
     let contact = this.contacts[this.used]
     if (!contact) {
-      contact = { a, b, armA: new Vector3(), armB: new Vector3(), normal: new Vector3(), push: 0, approach: 0 }
+      contact = { a, b, armA: new Vector3(), armB: new Vector3(), normal: new Vector3(), surface: new Vector3(), push: 0, approach: 0 }
       this.contacts.push(contact)
     }
     this.used++
@@ -471,7 +567,8 @@ export class BasketPhysics {
     contact.armA.copy(arm)
     contact.armB.copy(armB)
     contact.normal.copy(normal)
-    speedAt(a, arm, v3)
+    contact.surface.copy(wallSpeed)
+    speedAt(a, arm, v3).sub(wallSpeed)
     if (b) v3.sub(speedAt(b, armB, v2))
     contact.approach = v3.dot(normal)
     contact.push = Math.min(depth, 0.012) / give
@@ -482,6 +579,7 @@ export class BasketPhysics {
     const slip = v3.set(0, 0, 0)
     this.addTravel(a, contact.armA, slip, 1)
     if (b) this.addTravel(b, contact.armB, slip, -1)
+    else slip.addScaledVector(contact.surface, -STEP)
     slip.addScaledVector(contact.normal, -slip.dot(contact.normal))
     const length = slip.length()
     if (length < 1e-9) return
@@ -512,8 +610,8 @@ export class BasketPhysics {
   }
 
   /** Velocity pass: sliding friction, bounce, and no speed gained from being pushed apart. */
-  private respond({ a, b, armA: arm, armB: other, normal: along, push, approach }: Contact) {
-    speedAt(a, arm, v3)
+  private respond({ a, b, armA: arm, armB: other, normal: along, surface, push, approach }: Contact) {
+    speedAt(a, arm, v3).sub(surface)
     if (b) v3.sub(speedAt(b, other, v2))
     const speed = v3.dot(along)
     const slide = onA.copy(v3).addScaledVector(along, -speed)

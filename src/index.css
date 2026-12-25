@@ -942,6 +942,37 @@ button {
 .bag__stage {
   position: absolute;
   inset: 0;
+  background: radial-gradient(ellipse 46% 70% at calc(var(--split) / 2) 46%, #3a0a10, #120204);
+}
+
+/* The basket fades up once it is really there, never out of a black frame. */
+.bag__stage > div {
+  opacity: 0;
+  transition: opacity 0.7s ease-out;
+}
+
+.bag__stage[data-ready='true'] > div {
+  opacity: 1;
+}
+
+.bag__stage canvas {
+  touch-action: none;
+}
+
+.bag__loading {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--split) / 2);
+  translate: -50% 0;
+  opacity: 0.6;
+  /* Only shows when loading takes a noticeable moment. */
+  animation: explore-in 0.5s 0.35s ease-out backwards;
+  transition: opacity 0.3s;
+}
+
+.bag__stage[data-ready='true'] .bag__loading {
+  opacity: 0;
+  visibility: hidden;
 }
 
 .bag__close {
@@ -1158,7 +1189,8 @@ button {
   animation: cart-toast 6s var(--ease) both;
 }
 
-.cart__overflow {
+.cart__overflow,
+.cart__hint {
   position: absolute;
   left: 0;
   width: var(--split);
@@ -1166,6 +1198,24 @@ button {
   text-align: center;
   font-size: clamp(12px, 0.9vw, 17px);
   color: var(--muted);
+}
+
+.cart__hint {
+  opacity: 0;
+  transition: opacity 0.8s 0.4s;
+}
+
+.cart__hint[data-ready='true'] {
+  opacity: 0.72;
+}
+
+.cart[inert] .cart__hint {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.cart__overflow {
+  margin-bottom: 1.9em;
   animation: explore-in 0.8s ease-out both;
 }
 
@@ -1275,22 +1325,20 @@ button {
 
 .checkout__track {
   position: absolute;
-  inset: calc(100% + 8px) 0 auto;
-  height: 1px;
-  background: rgb(244 239 232 / 0.14);
-  transition: opacity 0.6s;
+  inset: calc(100% + 9px) 0 auto;
+  height: 2px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgb(244 239 232 / 0.2);
 }
 
 .checkout__track span {
   display: block;
   height: 100%;
-  background: rgb(244 239 232 / 0.8);
+  background: var(--ivory);
   transform-origin: left;
   scale: 0 1;
-}
-
-.checkout__bar:not([data-phase='packing']) .checkout__track {
-  opacity: 0;
+  transition: scale 0.45s ease-out;
 }
 
 .checkout__order {
@@ -1614,8 +1662,9 @@ button {
     top: 72px;
   }
 
-  .cart__overflow {
-    bottom: calc(100% - var(--stage) + 12px);
+  .cart__overflow,
+  .cart__hint {
+    bottom: calc(100% - var(--stage) + 10px);
   }
 
   .checkout__bar {
@@ -1677,7 +1726,9 @@ button {
   }
 
   .cart__panel,
-  .checkout {
+  .checkout,
+  .checkout__track span,
+  .bag__stage > div {
     transition: none;
   }
 }

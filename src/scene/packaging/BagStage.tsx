@@ -2,15 +2,16 @@ import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { easing } from 'maath'
 import { useReducedMotion } from 'motion/react'
-import { Suspense, useRef, useState } from 'react'
+import { Suspense, useMemo, useRef } from 'react'
 import { MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera } from 'three'
 import { countCans, type Cart } from '../../store/cart'
-import { detectQuality } from '../quality'
 import { LAYER_GLASS } from '../rig'
+import { getFrameBounds, useQuality } from '../useQuality'
 import { Basket } from './Basket'
 import { PackagingSet } from './PackagingSet'
 import { PER_BOX } from './packing'
 import { PackingLine } from './PackingLine'
+import { WarmUp } from './WarmUp'
 
 const FOV = 26
 const TAN = Math.tan(MathUtils.degToRad(FOV / 2))
@@ -25,30 +26,34 @@ function getClearing(width: number, height: number, checkout: boolean) {
 
 /** What has to fit, in metres, and how it is looked at. */
 function getShot(checkout: boolean, boxes: number, narrow: boolean) {
-  if (!checkout) return { width: 0.9, height: 0.64, aim: 0.165, pitch: 0.27 }
-  if (boxes === 1 || narrow) return { width: 0.62, height: 0.52, aim: 0.115, pitch: 0.47 }
-  if (boxes === 2) return { width: 1.22, height: 0.52, aim: 0.115, pitch: 0.45 }
-  return { width: 1.24, height: 0.64, aim: 0.1, pitch: 0.43 }
+  if (!checkout) return { width: 0.8, height: 0.56, aim: 0.125, pitch: 0.43 }
+  if (boxes === 1 || narrow) return { width: 0.62, height: 0.54, aim: 0.11, pitch: 0.54 }
+  if (boxes === 2) return { width: 1.22, height: 0.54, aim: 0.11, pitch: 0.54 }
+  return { width: 1.24, height: 0.64, aim: 0.1, pitch: 0.48 }
 }
 
 /** Frames the basket or the boxes in the clear part of the canvas, and glides between them. */
 function Framing({ checkout, boxes, narrow, still }: { checkout: boolean; boxes: number; narrow: boolean; still: boolean }) {
-  const view = useRef<Record<'distance' | 'aim' | 'pitch' | 'x' | 'y', number> | null>(null)
-
-  useFrame(({ camera, size: { width, height } }, delta) => {
-    if (!(camera instanceof PerspectiveCamera)) return
+  const { width, height } = useThree((state) => state.size)
+  // Worked out when the layout changes, not on every frame.
+  const goal = useMemo(() => {
     const clear = getClearing(width, height, checkout)
     const shot = getShot(checkout, boxes, narrow)
     const tall = shot.height / ((clear.bottom - clear.top) / height)
     const wide = shot.width / ((clear.right - clear.left) / height)
-    const goal = {
+    return {
       distance: Math.max(tall, wide) / 2 / TAN,
       aim: shot.aim,
       pitch: shot.pitch,
       x: (clear.left + clear.right - width) / 2 / width,
       y: (clear.top + clear.bottom - height) / 2 / height,
     }
-    view.current ??= goal
+  }, [width, height, checkout, boxes, narrow])
+  const view = useRef<Record<'distance' | 'aim' | 'pitch' | 'x' | 'y', number> | null>(null)
+
+  useFrame(({ camera }, delta) => {
+    if (!(camera instanceof PerspectiveCamera)) return
+    view.current ??= { ...goal }
     const now = view.current
     easing.damp(now, 'distance', goal.distance, still ? 0.001 : 0.3, delta)
     easing.damp(now, 'aim', goal.aim, still ? 0.001 : 0.3, delta)
@@ -62,7 +67,16 @@ function Framing({ checkout, boxes, narrow, still }: { checkout: boolean; boxes:
   return null
 }
 
-function Scene({ cart, order, shipping, onOverflow, onProgress, onPacked, onShipped, still }: Props & { still: boolean }) {
+/** Reports once its neighbors have loaded and been drawn, slow first frame included. */
+function Reveal({ onReady }: { onReady: () => void }) {
+  const frames = useRef(0)
+  useFrame(() => {
+    if (++frames.current === 3) onReady()
+  })
+  return null
+}
+
+function Scene({ cart, order, shipping, onOverflow, onProgress, onPacked, onShipped, onReady, still }: Props & { still: boolean }) {
   // Side by side needs room; on tall screens boxes queue in the middle instead.
   const narrow = useThree(({ size }) => size.width / size.height < 1.1)
   const boxes = Math.ceil(countCans(order ?? {}) / PER_BOX)
@@ -71,6 +85,10 @@ function Scene({ cart, order, shipping, onOverflow, onProgress, onPacked, onShip
       <Framing checkout={order !== null} boxes={boxes} narrow={narrow} still={still} />
       <Suspense fallback={null}>
         <Basket cart={cart} active={order === null} still={still} onOverflow={onOverflow} />
+        <Reveal onReady={onReady} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <WarmUp />
       </Suspense>
       <Suspense fallback={null}>
         {order && (
@@ -98,26 +116,31 @@ interface Props {
   onProgress: (share: number) => void
   onPacked: () => void
   onShipped: () => void
+  /** The basket is on screen. */
+  onReady: () => void
 }
 
 /** The one canvas behind Cart and Checkout. */
 export default function BagStage(props: Props) {
   const still = useReducedMotion() ?? false
-  const [quality, setQuality] = useState(detectQuality)
+  const { quality, dpr, stepDown } = useQuality('bag')
 
   return (
     <Canvas
       shadows={{ type: PCFShadowMap }}
-      dpr={[1, quality === 'high' ? 2 : 1.5]}
+      dpr={dpr}
       camera={{ fov: FOV, near: 0.3, far: 12, position: [0, 1, 3] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl, camera }) => {
         gl.toneMapping = NeutralToneMapping
         gl.toneMappingExposure = 1.1
         camera.layers.enable(LAYER_GLASS)
+        // Redrawn on request: only while something is actually moving.
+        gl.shadowMap.autoUpdate = false
+        gl.shadowMap.needsUpdate = true
       }}
     >
-      <PerformanceMonitor bounds={() => [40, 60]} onDecline={() => !document.hidden && setQuality('low')} />
+      <PerformanceMonitor bounds={getFrameBounds} onDecline={stepDown} />
       <PackagingSet quality={quality} still={still} />
       <Scene {...props} still={still} />
     </Canvas>

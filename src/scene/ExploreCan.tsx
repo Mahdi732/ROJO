@@ -1,8 +1,8 @@
-import { useGLTF } from '@react-three/drei'
+import { PerformanceMonitor, useGLTF } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { easing } from 'maath'
 import { useReducedMotion } from 'motion/react'
-import { Suspense, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { Suspense, useLayoutEffect, useMemo, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { MathUtils, NeutralToneMapping, Object3D, Quaternion, Vector3, type Group, type InstancedMesh } from 'three'
 import { SceneBoundary } from '../components/SceneBoundary'
 import type { Flavor } from '../config/flavors'
@@ -11,8 +11,8 @@ import { createGlass } from './glass'
 import { ARRANGEMENTS, DROPLETS, getExploreLayout } from './arrangements'
 import { Ingredients } from './Ingredients'
 import { prepareCan } from './prepareCan'
-import { detectQuality } from './quality'
 import { LAYER_GLASS } from './rig'
+import { getFrameBounds, useQuality } from './useQuality'
 import { CAN_HEIGHT, CAN_Y, getCanPose, resetTumble, stepTumble, tumble } from './tumble'
 
 const FOV = 30
@@ -107,7 +107,7 @@ interface Props {
 
 export default function ExploreCan({ flavor, closing, leaders }: Props) {
   const still = useReducedMotion() ?? false
-  const [quality] = useState(detectQuality)
+  const { quality, dpr, stepDown } = useQuality('explore')
   const arrangement = ARRANGEMENTS[flavor.id]
   const sheen = useMemo(() => [flavor.floorTint, ...arrangement.sheen] as const, [flavor, arrangement])
 
@@ -152,18 +152,19 @@ export default function ExploreCan({ flavor, closing, leaders }: Props) {
       onLostPointerCapture={release}
     >
       <Canvas
-        dpr={[1, quality === 'high' ? 2 : 1.5]}
+        dpr={dpr}
         camera={{ fov: FOV, position: [0, 0, DISTANCE], near: 5, far: 60 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl, camera }) => {
           // Keeps oranges orange, where ACES would push them to red.
           gl.toneMapping = NeutralToneMapping
           gl.toneMappingExposure = 1.1
-          // The ice samples a copy of the scene; phones get a smaller one.
-          gl.transmissionResolutionScale = quality === 'high' ? 1 : 0.5
+          // The ice bends a copy of the scene, and blurs it anyway: a small one looks the same.
+          gl.transmissionResolutionScale = quality === 'high' ? 0.4 : 0.3
           camera.layers.enable(LAYER_GLASS)
         }}
       >
+        <PerformanceMonitor bounds={getFrameBounds} onDecline={stepDown} />
         <ExploreSet studio={flavor.studio} sheen={sheen} rim={arrangement.rim ?? 0.5} still={still} />
         <Composition>
           <Turntable model={flavor.model} still={still} closing={closing} />

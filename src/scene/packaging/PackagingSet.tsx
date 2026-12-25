@@ -102,10 +102,10 @@ export function PackagingSet({ quality, still }: { quality: Quality; still: bool
             {...floor}
             color="#40080f"
             roughness={0.6}
-            resolution={512}
+            resolution={320}
             blur={[260, 90]}
             mixBlur={1.1}
-            mixStrength={5}
+            mixStrength={4.2}
             mixContrast={1}
             mirror={0}
             depthScale={0}
@@ -124,17 +124,17 @@ export function PackagingSet({ quality, still }: { quality: Quality; still: bool
         intensity={17}
         color="#ffe0d6"
         castShadow
-        shadow-mapSize={quality === 'high' ? 2048 : 1024}
+        shadow-mapSize={1024}
         shadow-camera-near={0.8}
         shadow-camera-far={3}
         shadow-bias={-0.0004}
         shadow-normalBias={0.004}
-        shadow-radius={5}
+        shadow-radius={3}
       />
       <directionalLight position={[-2, 2.4, 4]} intensity={2.1} color="#fff1ea" />
 
       {/* A dark room: only these softboxes show up in the metal, plastic and water. */}
-      <Environment resolution={512} frames={1}>
+      <Environment resolution={256} frames={1}>
         <color attach="background" args={[new Color('#0a0203')]} />
         <Lightformer form="rect" intensity={3.4} position={[-1, 8, -2]} scale={[7, 4, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={5.5} color="#f4f4ff" position={[-7, 2, 2.5]} scale={[1.1, 9, 1]} target={[0, 0, 0]} />

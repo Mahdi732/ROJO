@@ -7,8 +7,8 @@ import { Mesh, MeshStandardMaterial, type Material } from 'three'
 export const BASKET = '/models/packaging/ROJO_Basket.glb'
 export const BOX = '/models/packaging/ROJO_Delivery_Box.glb'
 
-/** A private copy of a packaging model, with materials tuned to the dark studio. */
-export function usePackaging(file: string, reflections: number) {
+/** A private copy of a packaging model, with materials tuned to the dark studio. `relief` scales the surface grain. */
+export function usePackaging(file: string, reflections: number, relief = 1) {
   const { scene, animations } = useGLTF(file, false, false)
   const anisotropy = useThree((state) => state.gl.capabilities.getMaxAnisotropy())
 
@@ -25,6 +25,7 @@ export function usePackaging(file: string, reflections: number) {
         copy = original.clone()
         if (copy instanceof MeshStandardMaterial) {
           copy.envMapIntensity = reflections
+          copy.normalScale.multiplyScalar(relief)
           if (copy.map) copy.map.anisotropy = anisotropy
         }
         materials.set(original, copy)
@@ -32,7 +33,7 @@ export function usePackaging(file: string, reflections: number) {
       child.material = copy
     })
     return { model, materials }
-  }, [scene, anisotropy, reflections])
+  }, [scene, anisotropy, reflections, relief])
 
   useEffect(() => () => materials.forEach((material) => material.dispose()), [materials])
   return { model, animations }

@@ -23,6 +23,7 @@ export function BagView({ onClose }: { onClose: () => void }) {
   const [order, setOrder] = useState<Cart | null>(null)
   const [phase, setPhase] = useState<keyof typeof STATUS>('packing')
   const [overflowing, setOverflowing] = useState(false)
+  const [ready, setReady] = useState(false)
 
   const total = countCans(cart)
   const orderTotal = countCans(order ?? cart)
@@ -78,7 +79,7 @@ export function BagView({ onClose }: { onClose: () => void }) {
         if (closing && event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="bag__stage" aria-hidden="true">
+      <div className="bag__stage" data-ready={ready} aria-hidden="true">
         <SceneBoundary>
           <Suspense fallback={null}>
             <BagStage
@@ -89,9 +90,11 @@ export function BagView({ onClose }: { onClose: () => void }) {
               onProgress={(share) => progress.current?.style.setProperty('scale', `${share} 1`)}
               onPacked={() => setPhase('ready')}
               onShipped={finish}
+              onReady={() => setReady(true)}
             />
           </Suspense>
         </SceneBoundary>
+        <span className="loader__track bag__loading" />
       </div>
 
       <button type="button" className="round bag__close" aria-label="Close" onClick={close}>
@@ -103,13 +106,17 @@ export function BagView({ onClose }: { onClose: () => void }) {
           ROJO
         </p>
         <div className="cart__notes" role="status">
-          {overflowing && !order && (
+          {overflowing && !order && ready && (
             <>
               <p className="cart__toast">Can your PC handle this much?</p>
               <p className="cart__overflow">Cart overflowing</p>
             </>
           )}
         </div>
+
+        <p className="cart__hint" data-ready={ready} aria-hidden="true">
+          Drag basket to turn &amp; shake
+        </p>
 
         <div className="cart__panel">
           <h2 id="cart-title" ref={title} className="cart__title" tabIndex={-1}>

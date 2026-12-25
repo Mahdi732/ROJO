@@ -134,10 +134,10 @@ export const ARRANGEMENTS: Record<string, Arrangement> = {
       { at: [-2.75, 1.33, 0], dot: [-3.12, 1.68], items: [{ file: mango('Scored_Mango'), size: 2.5, turn: [-0.4, 0.15, 0.5], lying: true }] },
       {
         at: [-3.1, -1.75, 0],
-        dot: [-3.5, -1.36],
+        dot: [-3.55, -1.4],
         items: [
-          { file: mango('Mango_Leaf'), at: [-0.12, 0.27, -0.2], size: 2.55, turn: [-0.1, 0.1, 0.68], lying: true },
-          { file: mango('Mango_Slice'), at: [0.42, -0.5, 0.3], size: 1.85, turn: [0.75, 0, 0.5] },
+          { file: mango('Mango_Leaf'), at: [-0.4, 0.22, 0], size: 2.6, turn: [-0.05, 0.12, 1.12], lying: true },
+          { file: mango('Mango_Slice'), at: [0.62, -0.2, 0.3], size: 2, turn: [0.95, 0, 0.98] },
         ],
       },
       iceAlone,

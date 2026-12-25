@@ -1,12 +1,15 @@
 import {
   BufferGeometry,
   Box3,
+  CylinderGeometry,
   DynamicDrawUsage,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
   Vector3,
   type Material,
   type Object3D,
@@ -19,6 +22,8 @@ import { LAYER_GLASS } from '../rig'
 /** What the basket and the delivery box were molded for, in metres. */
 const ENVELOPE = { diameter: 0.066, height: 0.146 }
 const CAPACITY = 32
+/** Cans of all flavors together that cast a shadow. */
+const SHADOWS = 64
 
 const place = new Matrix4()
 const size = new Vector3()
@@ -52,6 +57,8 @@ export class CanSwarm {
   readonly group = new Group()
   /** Radius of a can at packaging scale. */
   readonly radius: number
+  /** Plain cylinders that cast the shadows: nobody can tell, and the real cans have 35k triangles. */
+  private readonly shadows: InstancedMesh
   private readonly flavors: { parts: { mesh: InstancedMesh; local: Matrix4 }[]; fade: InstancedBufferAttribute; used: number }[]
 
   constructor(sources: Object3D[], anisotropy: number) {
@@ -89,18 +96,32 @@ export class CanSwarm {
         mesh.instanceMatrix.setUsage(DynamicDrawUsage)
         mesh.frustumCulled = false
         mesh.count = 0
-        if (material === water) mesh.layers.set(LAYER_GLASS)
-        else mesh.castShadow = mesh.receiveShadow = true
+        // The blurred floor only needs the label; seams, lids and dew stay out of the mirror.
+        if (!(material instanceof MeshStandardMaterial && material.map)) mesh.layers.set(LAYER_GLASS)
+        if (material !== water) mesh.receiveShadow = true
         this.group.add(mesh)
         return { mesh, local: new Matrix4().makeScale(scale, scale, scale).multiply(source.matrixWorld) }
       })
       return { parts, fade, used: 0 }
     })
     this.radius = radius
+
+    // Slightly slimmer than the cans, so they do not shade themselves.
+    this.shadows = new InstancedMesh(
+      new CylinderGeometry(radius * 0.94, radius * 0.94, ENVELOPE.height * 0.96, 24),
+      new MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+      SHADOWS,
+    )
+    this.shadows.instanceMatrix.setUsage(DynamicDrawUsage)
+    this.shadows.castShadow = true
+    this.shadows.frustumCulled = false
+    this.shadows.count = 0
+    this.group.add(this.shadows)
   }
 
   begin() {
     for (const flavor of this.flavors) flavor.used = 0
+    this.shadows.count = 0
   }
 
   put(index: number, position: Vector3, rotation: Quaternion, fade = 1) {
@@ -110,9 +131,11 @@ export class CanSwarm {
     for (const { mesh, local } of flavor.parts) mesh.setMatrixAt(flavor.used, matrix.multiplyMatrices(place, local))
     flavor.fade.setX(flavor.used, fade)
     flavor.used++
+    if (fade > 0.5 && this.shadows.count < SHADOWS) this.shadows.setMatrixAt(this.shadows.count++, place)
   }
 
   commit() {
+    this.shadows.instanceMatrix.needsUpdate = true
     for (const { parts, fade, used } of this.flavors) {
       fade.needsUpdate = true
       for (const { mesh } of parts) {
@@ -124,6 +147,9 @@ export class CanSwarm {
   }
 
   dispose() {
+    this.shadows.geometry.dispose()
+    ;(this.shadows.material as Material).dispose()
+    this.shadows.dispose()
     for (const { parts } of this.flavors) {
       for (const { mesh } of parts) {
         mesh.geometry.dispose()
