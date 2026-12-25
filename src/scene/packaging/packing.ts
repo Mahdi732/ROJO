@@ -12,10 +12,10 @@ const MAX_BOXES = 10
 const MAX_STACKED = 6
 const BOX_HEIGHT = 0.087
 /** Slot centers across the tray, and the molded seat a can rests on. */
-const SLOT_PITCH = 0.078
-const SEAT = 0.009
+export const SLOT_PITCH = 0.078
+export const SEAT = 0.009
 /** On its back: lid to the rear, label up and the right way round for the camera. */
-const LYING = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2)
+export const LYING = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2)
 
 /** The clip is 3 s long; this plays it in about 2.2. */
 const CLOSE_CLIP = 3
@@ -62,7 +62,7 @@ const DEPART = 1.7
 const DEPART_GAP = 0.14
 
 /** Deals the flavors out in turn, so boxes come out mixed. */
-function deal(counts: number[]) {
+export function deal(counts: number[]) {
   const left = [...counts]
   const cans: number[] = []
   while (left.some((count) => count > 0)) {

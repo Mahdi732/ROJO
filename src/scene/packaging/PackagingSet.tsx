@@ -55,8 +55,8 @@ function createFloorMask() {
   return texture
 }
 
-/** Dark oxblood studio around the basket and the boxes, in metres. */
-export function PackagingSet({ quality, still }: { quality: Quality; still: boolean }) {
+/** Dark oxblood studio around the basket and the boxes, in metres. `spread` widens the light for more boxes. */
+export function PackagingSet({ quality, still, spread = 0.36 }: { quality: Quality; still: boolean; spread?: number }) {
   const initial = useMemo(
     () => ({ uAspect: { value: new Vector2(1, 1) }, uCenter: { value: new Vector2() }, uTime: { value: 0 } }),
     [],
@@ -119,7 +119,7 @@ export function PackagingSet({ quality, still }: { quality: Quality; still: bool
 
       <spotLight
         position={[0.12, 2.2, 0.5]}
-        angle={0.36}
+        angle={spread}
         penumbra={1}
         intensity={17}
         color="#ffe0d6"
