@@ -31,6 +31,9 @@ export interface Flavor {
   specialEdition?: boolean
 }
 
+/** Dollars per can, the same for every flavor. */
+export const CAN_PRICE = 4
+
 /** True of every can, listed as pills in the Explore view. */
 export const SPECS = ['330ml', 'Zero Sugar', 'Cold-Pressed'] as const
 

@@ -20,7 +20,7 @@ const scrollToFlavors = () => document.getElementById('flavors')?.scrollIntoView
  * drives a single 0 to 1 progress value that both the 3D scene (via `rig`)
  * and the interface (via the `--p` custom property) read.
  */
-export function Journey() {
+export function Journey({ bagOpen, onOpenBag }: { bagOpen: boolean; onOpenBag: () => void }) {
   const root = useRef<HTMLElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const [heroIndex, setHeroIndex] = useState(0)
@@ -103,7 +103,7 @@ export function Journey() {
               flavorIndex={flavorIndex}
               step={step}
               onStep={selectStep}
-              running={inView && !exploring}
+              running={inView && !exploring && !bagOpen}
             />
             <div className="veil" aria-hidden="true" />
           </Suspense>
@@ -122,7 +122,16 @@ export function Journey() {
         />
       </div>
 
-      {exploring && <ExploreView flavor={flavor} onClose={() => setExploring(false)} />}
+      {exploring && (
+        <ExploreView
+          flavor={flavor}
+          onClose={() => setExploring(false)}
+          onOpenBag={() => {
+            setExploring(false)
+            onOpenBag()
+          }}
+        />
+      )}
     </section>
   )
 }
