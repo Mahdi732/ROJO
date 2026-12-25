@@ -1,47 +1,41 @@
 import { PerformanceMonitor } from '@react-three/drei'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { easing } from 'maath'
+import { Canvas } from '@react-three/fiber'
 import { useReducedMotion } from 'motion/react'
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { ACESFilmicToneMapping, MathUtils, type Group } from 'three'
-import { CAMERA_FOV, CAMERA_Z, getLayout } from './composition'
-import { CanTrio } from './CanTrio'
-import { GlassAccents } from './GlassAccents'
+import { Suspense, useRef, useState, type PointerEvent } from 'react'
+import { ACESFilmicToneMapping, MathUtils } from 'three'
+import { FLAVORS, HERO_FLAVORS } from '../config/flavors'
+import { Can } from './Can'
+import { CAMERA_FOV, CAMERA_Z } from './composition'
+import { FloorReflection } from './FloorReflection'
+import { GlassRing } from './GlassRing'
+import { orbit } from './orbit'
+import { Plinths } from './Plinths'
 import { detectQuality } from './quality'
 import { RefractionPass } from './RefractionPass'
 import { LAYER_GLASS, rig } from './rig'
+import { Spotlight } from './Spotlight'
+import { StageRig } from './StageRig'
 import { SteadyClock } from './SteadyClock'
 import { StudioLighting } from './StudioLighting'
 
-/** Fits the composition to the viewport and applies the clamped drag tilt. */
-function DragRig({ children }: { children: ReactNode }) {
-  const group = useRef<Group>(null)
-  const aspect = useThree((state) => state.size.width / state.size.height)
-  const { fit, y } = getLayout(aspect)
-
-  useFrame((_, delta) => {
-    const { current, target, held } = rig.drag
-    easing.damp2(current, target, held ? 0.12 : 0.55, Math.min(delta, 0.05))
-    group.current?.rotation.set(-current.y * 0.09, current.x * 0.2, 0)
-  })
-
-  return (
-    <group ref={group} scale={fit} position-y={y}>
-      {children}
-    </group>
-  )
-}
-
 interface Props {
-  active: number
+  heroIndex: number
+  /** Index into FLAVORS of the active carousel can. */
+  flavorIndex: number
+  step: number
+  onStep: (step: number) => void
   running: boolean
 }
 
-export default function Stage({ active, running }: Props) {
+/** Horizontal travel that turns the carousel by one can. */
+const stepWidth = () => MathUtils.clamp(window.innerWidth * 0.2, 150, 340)
+
+/** The one canvas behind both the hero and the flavor carousel. */
+export default function Stage({ heroIndex, flavorIndex, step, onStep, running }: Props) {
   const still = useReducedMotion() ?? false
   const [quality, setQuality] = useState(detectQuality)
   const [maxDpr, setMaxDpr] = useState(quality === 'high' ? 2 : 1.5)
-  const origin = useRef({ x: 0, y: 0, dragX: 0, dragY: 0 })
+  const grip = useRef({ x: 0, y: 0, dragX: 0, dragY: 0, turn: 0, lastX: 0, lastTime: 0, speed: 0 })
 
   // Shed resolution first, then real refraction, if the device cannot keep up.
   const stepDown = () => {
@@ -51,35 +45,65 @@ export default function Stage({ active, running }: Props) {
     else setQuality('low')
   }
 
+  // The same drag tilts the hero trio, or turns the carousel, depending on scroll.
   const grab = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     const { current, target } = rig.drag
-    target.copy(current)
-    rig.drag.held = true
-    origin.current = { x: event.clientX, y: event.clientY, dragX: current.x, dragY: current.y }
+    grip.current = {
+      x: event.clientX,
+      y: event.clientY,
+      dragX: current.x,
+      dragY: current.y,
+      turn: orbit.turn,
+      lastX: event.clientX,
+      lastTime: event.timeStamp,
+      speed: 0,
+    }
+    if (rig.progress > 0.5) {
+      orbit.held = true
+      orbit.target = orbit.turn
+    } else {
+      rig.drag.held = true
+      target.copy(current)
+    }
   }
 
   const move = (event: PointerEvent<HTMLDivElement>) => {
-    if (!rig.drag.held) return
-    const { x, y, dragX, dragY } = origin.current
-    const reach = Math.min(window.innerWidth * 0.32, 420)
-    rig.drag.target.set(
-      MathUtils.clamp(dragX + (event.clientX - x) / reach, -1, 1),
-      MathUtils.clamp(dragY - (event.clientY - y) / reach, -1, 1),
-    )
+    const state = grip.current
+    if (rig.drag.held) {
+      const reach = Math.min(window.innerWidth * 0.32, 420)
+      rig.drag.target.set(
+        MathUtils.clamp(state.dragX + (event.clientX - state.x) / reach, -1, 1),
+        MathUtils.clamp(state.dragY - (event.clientY - state.y) / reach, -1, 1),
+      )
+    }
+    if (orbit.held) {
+      const elapsed = event.timeStamp - state.lastTime
+      if (elapsed > 0) state.speed = (event.clientX - state.lastX) / elapsed
+      state.lastX = event.clientX
+      state.lastTime = event.timeStamp
+      orbit.target = state.turn - (event.clientX - state.x) / stepWidth()
+      onStep(Math.round(orbit.target))
+    }
   }
 
-  const release = () => {
+  const release = (event: PointerEvent<HTMLDivElement>) => {
     rig.drag.held = false
     rig.drag.target.set(0, 0)
+    if (!orbit.held) return
+    orbit.held = false
+    // A quick flick carries one step further than the finger did.
+    const paused = event.timeStamp - grip.current.lastTime > 80
+    const flick = paused ? 0 : MathUtils.clamp((-grip.current.speed * 160) / stepWidth(), -0.5, 0.5)
+    onStep(Math.round(orbit.target + flick))
   }
 
   return (
     <div
       className="stage"
       role="img"
-      aria-label="Three ROJO cans floating inside a glass ring"
+      aria-label="ROJO cans in a crimson studio. Drag to turn them."
       onPointerDown={grab}
       onPointerMove={move}
       onPointerUp={release}
@@ -89,7 +113,7 @@ export default function Stage({ active, running }: Props) {
       <Canvas
         frameloop={running ? 'always' : 'never'}
         dpr={[1, maxDpr]}
-        camera={{ fov: CAMERA_FOV, position: [0, 0, CAMERA_Z], near: 5, far: 50 }}
+        camera={{ fov: CAMERA_FOV, position: [0, 0, CAMERA_Z], near: 4, far: 60 }}
         gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl, camera }) => {
           gl.toneMapping = ACESFilmicToneMapping
@@ -99,12 +123,29 @@ export default function Stage({ active, running }: Props) {
       >
         <SteadyClock />
         <PerformanceMonitor bounds={() => [40, 60]} onDecline={stepDown} />
+        <StageRig heroIndex={heroIndex} step={step} still={still} />
         <StudioLighting />
-        <DragRig>
-          <CanTrio active={active} quality={quality} still={still} />
-          <GlassAccents quality={quality} still={still} />
-        </DragRig>
-        {quality === 'high' && <RefractionPass active={active} />}
+
+        {HERO_FLAVORS.map((flavor, index) => (
+          <Can key={flavor.id} index={index} quality={quality} still={still} />
+        ))}
+        {/* The rest load behind the hero, without holding it up. */}
+        <Suspense fallback={null}>
+          {FLAVORS.slice(HERO_FLAVORS.length).map((flavor, index) => (
+            <Can key={flavor.id} index={HERO_FLAVORS.length + index} quality={quality} still={still} />
+          ))}
+        </Suspense>
+
+        <GlassRing quality={quality} still={still} />
+        <FloorReflection />
+        <Plinths quality={quality} glow={FLAVORS[flavorIndex].glow.core} still={still} />
+        <Spotlight still={still} />
+        {quality === 'high' && (
+          <RefractionPass
+            heroGlow={HERO_FLAVORS[heroIndex].glow.core}
+            flavorGlow={FLAVORS[flavorIndex].glow.core}
+          />
+        )}
       </Canvas>
     </div>
   )

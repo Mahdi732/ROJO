@@ -6,6 +6,7 @@ import {
   OneMinusSrcAlphaFactor,
   Vector3,
 } from 'three'
+import { DIP } from './orbit'
 import type { Quality } from './quality'
 import { glassUniforms } from './rig'
 
@@ -16,11 +17,44 @@ interface GlassOptions {
   /** Beer-Lambert absorption per channel; low red absorption reads as ruby. */
   absorb: [number, number, number]
   roughness?: number
-  /** Extra opacity for tinted glass. Blended (low quality) glass only. */
-  smoke?: number
   /** Strength of studio reflections. */
   reflect?: number
+  /** Shared with the can this water sits on, so droplets dim with it. */
+  shade?: { value: Color }
+  /** Turns a torus into a ring whose size, thickness and dip can animate. */
+  ring?: RingUniforms
 }
+
+export interface RingUniforms {
+  uRadius: { value: number }
+  uTube: { value: number }
+  uDip: { value: number }
+  /** Footprints to leave open (x, z, radius), so rods stop at each plinth. */
+  uGaps: { value: Vector3[] }
+  uGapScale: { value: number }
+  /** Clear, softly lit glass instead of ruby, 0..1. */
+  uPale: { value: number }
+}
+
+/** Rebuilds a torus around its own centerline; +y is the side facing the camera. */
+const shapeRing = (source: string) =>
+  source
+    .replace(
+      '#include <common>',
+      /* glsl */ `#include <common>
+      uniform float uRadius;
+      uniform float uTube;
+      uniform float uDip;
+      varying vec2 vRing;`,
+    )
+    .replace(
+      '#include <begin_vertex>',
+      /* glsl */ `
+      vec2 spoke = normalize(position.xy);
+      vec3 transformed = vec3(spoke * uRadius, 0.0) + normal * uTube;
+      transformed.z += uDip * smoothstep(${DIP.from.toFixed(3)}, ${DIP.to.toFixed(3)}, abs(atan(spoke.x, spoke.y)));
+      vRing = transformed.xy;`,
+    )
 
 /**
  * Physically based glass: real IOR refraction with slight dispersion, Fresnel
@@ -32,6 +66,7 @@ interface GlassOptions {
  */
 export function createGlass(quality: Quality, options: GlassOptions) {
   const refractive = quality === 'high'
+  const ring = Boolean(options.ring)
   const material = new MeshPhysicalMaterial({
     color: new Color('#000'),
     roughness: options.roughness ?? 0.03,
@@ -51,11 +86,13 @@ export function createGlass(quality: Quality, options: GlassOptions) {
     uIor: { value: options.ior },
     uBend: { value: options.bend },
     uAbsorb: { value: new Vector3(...options.absorb) },
-    uSmoke: { value: options.smoke ?? 0 },
+    uShade: options.shade ?? { value: new Color('#fff') },
+    ...options.ring,
   }
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, glassUniforms, uniforms)
+    if (ring) shader.vertexShader = shapeRing(shader.vertexShader)
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -66,7 +103,8 @@ export function createGlass(quality: Quality, options: GlassOptions) {
         uniform float uBend;
         uniform float uFit;
         uniform vec3 uAbsorb;
-        uniform float uSmoke;
+        uniform vec3 uShade;
+        ${ring ? 'varying vec2 vRing; uniform vec3 uGaps[5]; uniform float uGapScale; uniform float uPale; uniform float uRadius;' : ''}
         vec2 bendUv(vec3 view, vec3 n, float ior) {
           vec2 offset = refract(-view, n, 1.0 / ior).xy * uBend * uFit;
           offset.x *= uResolution.y / uResolution.x;
@@ -76,6 +114,19 @@ export function createGlass(quality: Quality, options: GlassOptions) {
       .replace(
         '#include <opaque_fragment>',
         /* glsl */ `
+        ${
+          ring
+            ? /* glsl */ `
+        for (int i = 0; i < 5; i++) {
+          if (distance(vRing, uGaps[i].xy) < uGaps[i].z * uGapScale) discard;
+        }
+        float rodEdge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+        float rodDepth = mix(0.3, 1.0, smoothstep(-uRadius, uRadius, vRing.y));
+        vec3 rodLight = vec3(0.3, 0.13, 0.13) * (0.22 + smoothstep(0.35, 0.95, rodEdge)) * rodDepth;
+        outgoingLight = mix(outgoingLight, min(outgoingLight * 0.35, vec3(0.3)) * rodDepth + rodLight, uPale);`
+            : ''
+        }
+        outgoingLight *= uShade;
         vec3 glassView = normalize(vViewPosition);
         float facing = clamp(dot(normal, glassView), 0.0, 1.0);
         float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
@@ -92,10 +143,10 @@ export function createGlass(quality: Quality, options: GlassOptions) {
             : /* glsl */ `
         float glint = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
         float body = 0.06 + 0.3 * pow(1.0 - facing, 2.0);
-        gl_FragColor = vec4(outgoingLight + absorbed * body * 0.35, clamp(body + uSmoke + glint, 0.0, 1.0));`
+        gl_FragColor = vec4(outgoingLight + absorbed * body * 0.35, clamp(body + glint, 0.0, 1.0));`
         }`,
       )
   }
-  material.customProgramCacheKey = () => `rojo-glass-${quality}`
+  material.customProgramCacheKey = () => `rojo-glass-${quality}-${ring}`
   return material
 }

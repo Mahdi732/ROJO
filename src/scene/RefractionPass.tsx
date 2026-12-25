@@ -2,10 +2,11 @@ import { useFBO } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { easing } from 'maath'
 import { useEffect, useMemo, useRef } from 'react'
-import { CanvasTexture, Color, HalfFloatType, type Mesh, type ShaderMaterial } from 'three'
+import { CanvasTexture, Color, HalfFloatType, MathUtils, type Mesh, type ShaderMaterial } from 'three'
 import { HERO_FLAVORS } from '../config/flavors'
 import { getLayout } from './composition'
-import { glassUniforms, LAYER_BACKDROP, LAYER_GLASS } from './rig'
+import { getOrbitLayout } from './orbit'
+import { getMorph, glassUniforms, LAYER_BACKDROP, LAYER_GLASS, rig, WORD_FADE, WORD_LIFT } from './rig'
 
 /** Redraws the HTML wordmark, at its measured position, as an alpha mask. */
 function drawWordmark(width: number, height: number, origin: DOMRect) {
@@ -15,6 +16,8 @@ function drawWordmark(width: number, height: number, origin: DOMRect) {
   const context = canvas.getContext('2d')
   const word = document.querySelector<HTMLElement>('[data-wordmark]')
   const baseline = word?.querySelector('[data-baseline]')
+  // Measure where the word rests, not where scrolling has lifted it to.
+  const lift = rig.progress * WORD_LIFT * height
   if (!context || !word || !baseline) return null
 
   const ratio = canvas.width / width
@@ -25,7 +28,7 @@ function drawWordmark(width: number, height: number, origin: DOMRect) {
   // Not every browser can pick the expanded width, so stretch to the real box.
   if ('fontStretch' in context) context.fontStretch = 'expanded'
   context.fillStyle = '#fff'
-  context.translate(box.left - origin.left, baseline.getBoundingClientRect().bottom - origin.top)
+  context.translate(box.left - origin.left, baseline.getBoundingClientRect().bottom - origin.top + lift)
   context.scale(box.width / context.measureText('ROJO').width, 1)
   context.fillText('ROJO', 0, 0)
   return new CanvasTexture(canvas)
@@ -38,9 +41,12 @@ const vertexShader = /* glsl */ `
     gl_Position = vec4(position.xy, 1.0, 1.0);
   }`
 
-/** Mirrors `.hero__backdrop`, rebalanced because ACES later shifts both the reds and the ivory. */
+/** Mirrors `.backdrop--hero`, rebalanced because ACES later shifts both the reds and the ivory. */
 const fragmentShader = /* glsl */ `
   uniform sampler2D uWord;
+  uniform float uMorph;
+  uniform float uProgress;
+  uniform vec3 uFlavor;
   uniform vec3 uCore;
   uniform vec3 uEdge;
   uniform vec3 uIvory;
@@ -48,7 +54,14 @@ const fragmentShader = /* glsl */ `
   void main() {
     float d = length((vUv - vec2(0.56, 0.54)) / vec2(0.58, 0.82));
     vec3 color = mix(uCore, uEdge, smoothstep(0.0, 1.0, d)) * 0.74;
-    color = mix(color, uIvory * 1.5, texture2D(uWord, vUv).a);
+    // Flavors: a tighter glow on the wall, then the lit floor below the horizon.
+    float wall = length((vUv - vec2(0.5, 0.56)) / vec2(0.42, 0.66));
+    float pool = length((vUv - vec2(0.5, 0.27)) / vec2(0.34, 0.3));
+    vec3 stage = mix(uFlavor, uEdge, smoothstep(0.0, 0.8, wall)) * smoothstep(0.36, 0.56, vUv.y);
+    stage += mix(uFlavor * 0.42, uEdge, smoothstep(0.0, 1.0, pool)) * smoothstep(0.46, 0.34, vUv.y);
+    color = mix(color, stage * 0.8, uMorph);
+    float word = texture2D(uWord, vUv - vec2(0.0, uProgress * ${WORD_LIFT.toFixed(3)})).a;
+    color = mix(color, uIvory * 1.5, word * clamp(1.0 - uProgress * ${WORD_FADE.toFixed(3)}, 0.0, 1.0));
     gl_FragColor = vec4(color, 1.0);
   }`
 
@@ -56,7 +69,13 @@ const fragmentShader = /* glsl */ `
  * Renders everything except glass, plus a copy of the HTML background, into
  * the buffer that all glass materials refract.
  */
-export function RefractionPass({ active }: { active: number }) {
+interface Props {
+  /** Glow of the hero flavor and of the carousel flavor. */
+  heroGlow: string
+  flavorGlow: string
+}
+
+export function RefractionPass({ heroGlow, flavorGlow }: Props) {
   const size = useThree((state) => state.size)
   const canvas = useThree((state) => state.gl.domElement)
   const buffer = useFBO(Math.round(size.width * 0.8), Math.round(size.height * 0.8), {
@@ -64,10 +83,13 @@ export function RefractionPass({ active }: { active: number }) {
     samples: 2,
   })
   const quad = useRef<Mesh>(null)
-  const goal = useMemo(() => new Color(HERO_FLAVORS[active].glow.core), [active])
+  const goals = useMemo(() => [new Color(heroGlow), new Color(flavorGlow)], [heroGlow, flavorGlow])
   const uniforms = useMemo(
     () => ({
       uWord: { value: null },
+      uMorph: { value: 0 },
+      uProgress: { value: 0 },
+      uFlavor: { value: new Color(HERO_FLAVORS[0].glow.core) },
       uCore: { value: new Color(HERO_FLAVORS[0].glow.core) },
       uEdge: { value: new Color('#160205') },
       uIvory: { value: new Color('#f4efe8') },
@@ -96,11 +118,19 @@ export function RefractionPass({ active }: { active: number }) {
 
   useFrame(({ gl, scene, camera }, delta) => {
     if (quad.current) {
-      easing.dampC((quad.current.material as ShaderMaterial).uniforms.uCore.value, goal, 0.4, delta)
+      const { uniforms } = quad.current.material as ShaderMaterial
+      easing.dampC(uniforms.uCore.value, goals[0], 0.4, delta)
+      easing.dampC(uniforms.uFlavor.value, goals[1], 0.4, delta)
+      uniforms.uMorph.value = getMorph()
+      uniforms.uProgress.value = rig.progress
     }
     gl.getDrawingBufferSize(glassUniforms.uResolution.value)
     glassUniforms.uScene.value = buffer.texture
-    glassUniforms.uFit.value = getLayout(size.width / size.height).fit
+    glassUniforms.uFit.value = MathUtils.lerp(
+      getLayout(size.width / size.height).fit,
+      getOrbitLayout(size.width, size.height).fit,
+      getMorph(),
+    )
 
     camera.layers.disable(LAYER_GLASS)
     camera.layers.enable(LAYER_BACKDROP)
