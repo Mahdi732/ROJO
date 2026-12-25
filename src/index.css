@@ -613,6 +613,11 @@ button {
   place-items: center;
 }
 
+/* Drags turn the can in every direction, so none of them may scroll. */
+.explore__stage {
+  touch-action: none;
+}
+
 .explore__leaders {
   position: absolute;
   inset: 0;

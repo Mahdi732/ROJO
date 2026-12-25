@@ -27,6 +27,8 @@ export interface Arrangement {
   clusters: readonly [Cluster, Cluster, Cluster, Cluster]
   /** Colors the left and right groups leave in the floor's reflection. */
   sheen: readonly [string, string]
+  /** Strength of the cool side strips, for cans as dark as the room. */
+  rim?: number
 }
 
 const ROOT = '/models/ingredients/'
@@ -68,6 +70,7 @@ export const ARRANGEMENTS: Record<string, Arrangement> = {
   },
   '02': {
     sheen: ['#46602a', '#3a4068'],
+    rim: 1,
     clusters: [
       { at: [-2.75, 1.35, 0], dot: [-2.85, 1.72], items: [{ file: berry('Blackberry_Cluster'), size: 2.65, turn: [0.5, 0.1, 0.1] }] },
       { at: [-2.9, -1.75, 0], dot: [-3.5, -1.36], items: [{ file: berry('Mint_Sprig'), size: 2.1, turn: [-0.2, 0.2, 0.35], lying: true }] },
@@ -83,8 +86,9 @@ export const ARRANGEMENTS: Record<string, Arrangement> = {
         at: [-3.05, -1.85, 0],
         dot: [-3.5, -1.36],
         items: [
-          { file: ruby('Hibiscus_Flower'), at: [0.18, 0.3, 0.2], size: 2.15, turn: [-0.15, 0.3, 0.2], lying: true },
-          { file: ruby('Cinnamon_Stick'), at: [-0.08, -0.42, -0.3], size: 2.4, turn: [0.3, 0.25, -0.48] },
+          { file: ruby('Hibiscus_Flower'), at: [0.12, 0.4, 0.45], size: 2.5, turn: [-0.08, 0.12, 0.2], lying: true },
+          { file: ruby('Cinnamon_Stick'), at: [-0.05, -0.55, -0.35], size: 2.45, turn: [0.3, 0.25, -0.46] },
+          { file: ruby('Cinnamon_Stick'), at: [0.05, -0.62, -0.62], size: 2.35, turn: [0.3, -0.2, 0.36] },
         ],
       },
       iceAlone,
@@ -145,6 +149,34 @@ export const ARRANGEMENTS: Record<string, Arrangement> = {
     ],
   },
 }
+
+/** Floating water around the can and ingredients: x, y, z, radius. */
+export const DROPLETS = [
+  [-2.2, 0.12, 0.4, 0.08],
+  [-2.48, 0.3, 0.4, 0.045],
+  [3.2, 0.36, 0.4, 0.055],
+  [3.38, 0.24, 0.4, 0.032],
+  [1.93, -1.02, 0.5, 0.085],
+  [2.17, -0.84, 0.4, 0.034],
+  [3.72, -1.9, 0.4, 0.07],
+  [3.88, -1.7, 0.3, 0.036],
+  [-1.62, 2.72, -0.3, 0.05],
+  [-1.95, 3.1, -0.6, 0.032],
+  [1.7, 2.62, 0.2, 0.06],
+  [2.05, 3.05, -0.5, 0.036],
+  [1.62, 1.95, 0.9, 0.036],
+  [-1.6, -0.35, 0.9, 0.05],
+  [-1.72, -2.6, 0.7, 0.06],
+  [-1.5, -2.9, 0.4, 0.034],
+  [1.58, -2.95, 0.6, 0.045],
+  [1.72, 0.2, 0.9, 0.048],
+  [-3.95, 0.32, -0.4, 0.05],
+  [-4.05, -0.3, -0.2, 0.034],
+  [-3.4, -3.05, 0.2, 0.042],
+  [4.1, 0.95, -0.4, 0.045],
+  [2.35, 2.15, 0.3, 0.04],
+  [-3.7, 2.75, -0.5, 0.04],
+] as const
 
 /** Label end of each callout line: [outer end, elbow, height]. */
 export const LEADERS = [
