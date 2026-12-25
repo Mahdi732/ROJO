@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef, type RefObject } from 'react'
+import { useMemo, useRef } from 'react'
 import { Color, type Group, type Mesh, type ShaderMaterial } from 'three'
 import { HERO_FLAVORS } from '../config/flavors'
 import { FLOOR_Y } from './composition'
+import { getMorph, heroCans, heroFrame } from './rig'
 
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
@@ -28,7 +29,8 @@ const fragmentShader = /* glsl */ `
   }`
 
 /** A blurred studio-floor reflection per can: cheaper than mirroring the scene. */
-export function FloorReflection({ cans }: { cans: RefObject<(Group | null)[]> }) {
+export function FloorReflection() {
+  const root = useRef<Group>(null)
   const meshes = useRef<(Mesh | null)[]>([])
   const uniforms = useMemo(
     () => HERO_FLAVORS.map(({ floorTint }) => ({ uTint: { value: new Color(floorTint) }, uStrength: { value: 1 } })),
@@ -36,20 +38,27 @@ export function FloorReflection({ cans }: { cans: RefObject<(Group | null)[]> })
   )
 
   useFrame(() => {
+    const presence = 1 - getMorph()
+    if (!root.current) return
+    root.current.visible = presence > 0.01
+    root.current.position.copy(heroFrame.position)
+    root.current.quaternion.copy(heroFrame.quaternion)
+    root.current.scale.copy(heroFrame.scale)
     meshes.current.forEach((mesh, index) => {
-      const can = cans.current[index]
-      if (!mesh || !can) return
-      const size = can.scale.x
+      if (!mesh) return
+      const { position, height: size } = heroCans[index]
       // The hero can hangs lowest and nearest, so it reflects strongest.
-      const clearance = can.position.y - size / 2 - FLOOR_Y
-      mesh.position.set(can.position.x - 0.35 * (size / 4.85), FLOOR_Y - 0.6, can.position.z - 1)
+      const clearance = position.y - size / 2 - FLOOR_Y
+      mesh.position.set(position.x - 0.35 * (size / 4.85), FLOOR_Y - 0.6, position.z - 1)
       mesh.scale.set(size * 0.82, 2.2, 1)
       const material = mesh.material as ShaderMaterial
-      material.uniforms.uStrength.value = Math.max(0.05, 1 - Math.max(0, clearance - 0.7) * 0.6)
+      material.uniforms.uStrength.value = presence * Math.max(0.05, 1 - Math.max(0, clearance - 0.7) * 0.6)
     })
   })
 
-  return HERO_FLAVORS.map((flavor, index) => (
+  return (
+    <group ref={root}>
+      {HERO_FLAVORS.map((flavor, index) => (
     <mesh
       key={flavor.id}
       ref={(node) => {
@@ -68,5 +77,7 @@ export function FloorReflection({ cans }: { cans: RefObject<(Group | null)[]> })
         toneMapped={false}
       />
     </mesh>
-  ))
+      ))}
+    </group>
+  )
 }

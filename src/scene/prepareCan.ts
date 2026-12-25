@@ -1,11 +1,12 @@
 import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Material, type Object3D } from 'three'
+import { applyLook, type Look } from './look'
 import { LAYER_GLASS } from './rig'
 
 /**
  * Clones a loaded can, recenters its pivot, normalizes it to 1 unit tall and
  * swaps in studio-tuned materials. The label already faces +Z, the camera.
  */
-export function prepareCan(source: Object3D, water: Material, anisotropy: number) {
+export function prepareCan(source: Object3D, water: Material, anisotropy: number, look?: Look) {
   const model = source.clone(true)
   const bounds = new Box3().setFromObject(model)
   const height = bounds.getSize(new Vector3()).y
@@ -30,6 +31,7 @@ export function prepareCan(source: Object3D, water: Material, anisotropy: number
     } else if (material.map) {
       material.map.anisotropy = anisotropy
     }
+    if (look) applyLook(material, look)
     child.material = material
   })
   return model

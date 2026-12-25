@@ -9,7 +9,7 @@ const LINKS = [
 export function Navbar() {
   return (
     <header className="navbar">
-      <a className="navbar__brand" href="/" aria-label="ROJO home">
+      <a className="navbar__brand" href="#top" aria-label="ROJO home">
         ROJO
       </a>
       <nav className="navbar__links" aria-label="Main">
