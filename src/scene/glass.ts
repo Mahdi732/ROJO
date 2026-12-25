@@ -45,15 +45,36 @@ const shapeRing = (source: string) =>
       uniform float uRadius;
       uniform float uTube;
       uniform float uDip;
-      varying vec2 vRing;`,
+      uniform float uPale;
+      uniform vec3 uGaps[5];
+      uniform float uGapScale;
+      varying vec2 vRing;
+      float dipAt(vec2 p) {
+        return uDip * smoothstep(${DIP.from.toFixed(3)}, ${DIP.to.toFixed(3)}, abs(atan(p.x, p.y)));
+      }`,
     )
     .replace(
       '#include <begin_vertex>',
       /* glsl */ `
       vec2 spoke = normalize(position.xy);
-      vec3 transformed = vec3(spoke * uRadius, 0.0) + normal * uTube;
-      transformed.z += uDip * smoothstep(${DIP.from.toFixed(3)}, ${DIP.to.toFixed(3)}, abs(atan(spoke.x, spoke.y)));
-      vRing = transformed.xy;`,
+      // The track links the plinths, and ends at the outermost ones instead of crossing behind the cans.
+      float taper = mix(1.0, smoothstep(0.14, 0.3, spoke.y), uPale);
+      vec3 transformed = vec3(spoke * uRadius, 0.0) + normal * uTube * taper;
+      vRing = transformed.xy;
+      // Each rod runs straight from one glass edge to the next, instead of riding over the discs.
+      float here = atan(spoke.x, spoke.y);
+      vec2 reach = vec2(1e4);
+      vec2 dips = vec2(0.0);
+      for (int i = 0; i < 5; i++) {
+        float ahead = mod(atan(uGaps[i].x, uGaps[i].y) - here, 6.28319);
+        // Arc length to this plinth's edge, going one way and then the other.
+        vec2 arc = max(vec2(ahead, 6.28319 - ahead) * uRadius - uGaps[i].z * uGapScale, 0.0);
+        float level = dipAt(uGaps[i].xy);
+        if (arc.x < reach.x) { reach.x = arc.x; dips.x = level; }
+        if (arc.y < reach.y) { reach.y = arc.y; dips.y = level; }
+      }
+      float linked = mix(dips.x, dips.y, reach.x / max(reach.x + reach.y, 0.001));
+      transformed.z += mix(dipAt(spoke), linked, clamp(uGapScale, 0.0, 1.0));`,
     )
 
 /**
@@ -120,6 +141,7 @@ export function createGlass(quality: Quality, options: GlassOptions) {
         for (int i = 0; i < 5; i++) {
           if (distance(vRing, uGaps[i].xy) < uGaps[i].z * uGapScale) discard;
         }
+        if (uPale > 0.98 && vRing.y < 0.16 * uRadius) discard;
         float rodEdge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
         float rodDepth = mix(0.3, 1.0, smoothstep(-uRadius, uRadius, vRing.y));
         vec3 rodLight = vec3(0.3, 0.13, 0.13) * (0.22 + smoothstep(0.35, 0.95, rodEdge)) * rodDepth;
