@@ -102,7 +102,7 @@ export function ExploreView({ flavor, onClose }: Props) {
             <li key={spec}>{spec}</li>
           ))}
         </ul>
-        <p>Drag to rotate 3D view</p>
+        <p>Drag to inspect 360°</p>
       </div>
 
       <div className="explore__actions">

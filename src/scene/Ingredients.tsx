@@ -9,33 +9,59 @@ import {
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  Quaternion,
   Vector3,
   type Material,
   type Object3D,
 } from 'three'
 import { getExploreLayout, LEADERS, type Arrangement, type Item } from './arrangements'
 import type { Quality } from './quality'
+import { toQuaternion, tumble } from './tumble'
 
 /** Matches material names inside the ingredient files. */
 const THIN = /lamina|blade|evergreen|velvet/
 const MANGO = /^Kent/
 const FRUIT = /epidermis|pruine|testa|Juice|flesh/
-const WATER = /^(Glacier|Entrained air|Dew)/
+const DEW = /^Dew/
+const ICE = /^Glacier/
+const BUBBLES = /^Entrained air/
+/** Dark fruit that needs a rim of light to stand off the oxblood. */
+const WARM_RIM = /testa|pericarp|Cranberry/
+const COOL_RIM = /^(Blackcurrant|Blueberry)/
 /** A loose, dried petal in the hibiscus file that would float on its own. */
 const STRAY = /desiccated/
 
-/** Pale light scattered in the ice: without it, clear ice in a dark room reads as dark glass. */
-function frost(material: MeshPhysicalMaterial) {
+/** Adds light along the silhouette, plus sparkle where the surface is uneven. */
+function addRim(material: MeshPhysicalMaterial | MeshStandardMaterial, color: string, strength: number, sparkle = 0) {
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       /* glsl */ `#include <emissivemap_fragment>
-      float iceEdge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-      float iceFlaw = length(normal - nonPerturbedNormal);
-      totalEmissiveRadiance += vec3(0.86, 0.92, 1.0) * (0.012 + 0.5 * pow(iceEdge, 2.6) + 1.5 * smoothstep(0.2, 0.9, iceFlaw));`,
+      float rimEdge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+      float rimFlaw = length(normal - nonPerturbedNormal);
+      totalEmissiveRadiance += vec3(${color}) * (${strength.toFixed(3)} * pow(rimEdge, 3.0) + ${sparkle.toFixed(3)} * smoothstep(0.2, 0.9, rimFlaw));`,
     )
   }
-  material.customProgramCacheKey = () => 'rojo-ice'
+  material.customProgramCacheKey = () => `rojo-rim-${color}-${strength}-${sparkle}`
+}
+
+/** Crystal-clear and cool white, whatever the room behind it looks like. */
+function finishIce(material: MeshPhysicalMaterial, scale: number, quality: Quality) {
+  material.color.set('#f4f9ff')
+  material.metalness = 0
+  material.metalnessMap = null
+  material.roughness = 0.05
+  material.roughnessMap = null
+  material.clearcoat = 1
+  material.clearcoatRoughness = 0.03
+  material.ior = 1.33
+  material.envMapIntensity = 3.2
+  material.transmission = 0.62
+  material.attenuationColor.set('#eef6ff')
+  // glTF gives distances in the file's own scale, but this one is read in world units.
+  material.attenuationDistance = 40 * scale
+  if (quality === 'high') material.side = DoubleSide
+  addRim(material, '0.86, 0.94, 1.0', 0.6, 0.9)
 }
 
 function finish(source: Material, scale: number, quality: Quality) {
@@ -44,20 +70,32 @@ function finish(source: Material, scale: number, quality: Quality) {
   const { name } = material
   material.envMapIntensity = 1.15
   if (THIN.test(name)) material.side = DoubleSide
+  if (WARM_RIM.test(name)) {
+    material.envMapIntensity = 1.6
+    addRim(material, '1.0, 0.42, 0.3', 0.5)
+  }
+  if (COOL_RIM.test(name)) {
+    material.envMapIntensity = 1.7
+    addRim(material, '0.7, 0.84, 1.0', 0.32)
+  }
   if (!(material instanceof MeshPhysicalMaterial)) return material
 
-  if (WATER.test(name)) {
-    // glTF gives this distance in the file's own scale, but it is read in world units.
-    material.attenuationDistance *= scale
-    material.envMapIntensity = 3.6
-    if (name.startsWith('Glacier')) {
-      if (quality === 'high') material.side = DoubleSide
-      frost(material)
-    }
+  if (ICE.test(name)) {
+    finishIce(material, scale, quality)
     return material
   }
-  // Fruit is lit as a solid, so the ice in front of it can refract it.
+  if (DEW.test(name)) {
+    material.envMapIntensity = 3
+    return material
+  }
+  // Solid from here on: transmissive ice can only refract what is not transmissive itself.
   material.transmission = 0
+  if (BUBBLES.test(name)) {
+    material.color.set('#f8fcff')
+    material.roughness = 0.35
+    material.emissive.set('#e6f2ff')
+    material.emissiveIntensity = 0.4
+  }
   if (FRUIT.test(name)) {
     material.clearcoat = Math.max(material.clearcoat, 0.4)
     material.clearcoatRoughness = 0.14
@@ -113,6 +151,7 @@ function Ingredient({ item, quality }: { item: Item; quality: Quality }) {
 }
 
 const dot = new Vector3()
+const knocked = new Quaternion()
 
 interface Props {
   arrangement: Arrangement
@@ -161,13 +200,17 @@ export function Ingredients({ arrangement, quality, still, closing, leaders }: P
         Math.sin(phase * 0.55) * 0.12 - (1 - out) * 1.1,
         Math.cos(phase * 0.7) * 0.035,
       )
+      // On top of the idle float: wherever the can has knocked it.
+      const { offset, turn } = tumble.bodies[index]
+      group.position.add(offset)
+      group.quaternion.premultiply(toQuaternion(turn, knocked))
 
       // The line stays pinned to its label and follows the ingredient at the other end.
       const line = leaders.current?.children[index]
       if (!line || !group.parent) return
       const [from, elbow, level] = LEADERS[index]
       const [dotX, dotY] = arrangement.clusters[index].dot
-      dot.set(dotX, dotY + Math.sin(phase) * 0.06, 0).applyMatrix4(group.parent.matrixWorld).project(camera)
+      dot.set(dotX, dotY + Math.sin(phase) * 0.06, 0).add(offset).applyMatrix4(group.parent.matrixWorld).project(camera)
       const px = (value: number) => width / 2 + value * unit
       const py = height / 2 - level * unit
       const endX = ((dot.x + 1) / 2) * width
@@ -176,7 +219,7 @@ export function Ingredients({ arrangement, quality, still, closing, leaders }: P
       line.children[1].setAttribute('transform', `translate(${endX.toFixed(1)} ${endY.toFixed(1)})`)
     })
 
-    leaders.current?.setAttribute('data-ready', String(!closing && reach.current > 0.7))
+    leaders.current?.setAttribute('data-ready', String(!closing && reach.current > 0.7 && tumble.settled))
   })
 
   return arrangement.clusters.map((cluster, index) => (

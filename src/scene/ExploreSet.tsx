@@ -50,14 +50,17 @@ const fragmentShader = /* glsl */ `
     float haze = 0.86 + 0.28 * noise(vec2(p.x * 0.9, p.y * 0.6 + uTime * 0.05));
     float beam = exp(-pow(across, 3.0)) * pow(1.0 - down, 1.5);
     beam += bell(across - 0.95, 0.2) * 0.16 * pow(1.0 - down, 1.2);
-    color += uBeam * beam * 0.82 * haze;
+    beam += bell(across, 0.42) * 0.3 * pow(1.0 - down, 0.9);
+    color += uBeam * beam * 1.12 * haze;
 
     // Floor: a pool of light that sinks into the dark, then what it mirrors.
     float ground = smoothstep(-2.75, -3.2, p.y);
     float pool = bell(p.x, 4.5) * mix(1.0, 0.32, smoothstep(-3.2, -4.7, p.y));
     color = mix(color, mix(uEdge, uWall * 1.05, pool), ground);
+    // Satin sheen where the beam lands.
+    color += uWall * ellipse(p - vec2(0.0, -3.72), vec2(3.3, 0.62)) * (0.75 + 0.15 * noise(vec2(p.x * 1.4, p.y * 9.0)));
     float mirror = smoothstep(-3.95, -4.7, p.y);
-    color += uSheen[0] * bell(p.x, 0.95) * mirror * 0.11;
+    color += uSheen[0] * bell(p.x, 0.95) * mirror * 0.17;
     color += uSheen[1] * bell(p.x + 3.1, 1.1) * mirror * 0.13;
     color += uSheen[2] * bell(p.x - 3.0, 1.0) * mirror * 0.13;
 
@@ -78,11 +81,13 @@ interface Props {
   studio: { beam: string; wall: string }
   /** Reflections in the floor: can, left group, right group. */
   sheen: readonly [string, string, string]
+  /** Strength of the cool strips that outline dark cans. */
+  rim: number
   still: boolean
 }
 
 /** Backdrop, light and dust of the Explore view. */
-export function ExploreSet({ studio, sheen, still }: Props) {
+export function ExploreSet({ studio, sheen, rim, still }: Props) {
   const { width, height } = useThree((state) => state.size)
   const { stacked, unit, drop } = getExploreLayout(width, height)
   const initial = useMemo(
@@ -129,12 +134,18 @@ export function ExploreSet({ studio, sheen, still }: Props) {
       {/* A dark room: only the softboxes below show up in ice, juice and metal. */}
       <Environment resolution={512} frames={1}>
         <Lightformer form="rect" intensity={4} position={[-1.5, 8, -3]} scale={[6, 5, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={6} position={[-7, 1.5, 3]} scale={[1.2, 9, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={5.5} position={[7, 2, 2]} scale={[1.1, 9, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={6} color="#eef5ff" position={[-7, 1.5, 3]} scale={[1.2, 9, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={5.5} color="#eef5ff" position={[7, 2, 2]} scale={[1.1, 9, 1]} target={[0, 0, 0]} />
+        {/* Behind the shoulders: cuts dark cans and berries out of the backdrop at any angle */}
+        <Lightformer form="rect" intensity={rim * 7} color="#e2eeff" position={[-7, 1, -3.5]} scale={[1.6, 10, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={rim * 7} color="#e2eeff" position={[7, 1, -3.5]} scale={[1.6, 10, 1]} target={[0, 0, 0]} />
+        {/* Rear kicker and a small angled catchlight, mostly for the ice */}
+        <Lightformer form="rect" intensity={6} color="#eaf3ff" position={[1, 6.5, -7]} scale={[7, 1.6, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={5} color="#f4f9ff" position={[4.5, 4.5, 7.5]} scale={[2, 2.6, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={1.2} color="#fff1e6" position={[-1, 3.5, 10]} scale={[11, 6, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={0.6} color="#a03a34" position={[0, 0, -10]} scale={[16, 9, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={0.28} color="#8a3034" position={[0, -7, 2]} scale={[13, 13, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={0.8} color="#e89080" position={[9, -2, 5]} scale={[2.5, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={0.5} color="#e89080" position={[9, -2, 5]} scale={[2.5, 7, 1]} target={[0, 0, 0]} />
       </Environment>
     </>
   )
