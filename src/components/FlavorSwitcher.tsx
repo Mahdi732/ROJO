@@ -1,4 +1,4 @@
-import { FLAVORS } from '../config/flavors'
+import { HERO_FLAVORS } from '../config/flavors'
 
 interface Props {
   active: number
@@ -9,7 +9,7 @@ export function FlavorSwitcher({ active, onSelect }: Props) {
   return (
     <div className="switcher">
       <div className="switcher__buttons" role="group" aria-label="Choose a flavor">
-        {FLAVORS.map((flavor, index) => (
+        {HERO_FLAVORS.map((flavor, index) => (
           <button
             key={flavor.id}
             type="button"

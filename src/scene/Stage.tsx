@@ -10,6 +10,7 @@ import { GlassAccents } from './GlassAccents'
 import { detectQuality } from './quality'
 import { RefractionPass } from './RefractionPass'
 import { LAYER_GLASS, rig } from './rig'
+import { SteadyClock } from './SteadyClock'
 import { StudioLighting } from './StudioLighting'
 
 /** Fits the composition to the viewport and applies the clamped drag tilt. */
@@ -31,7 +32,12 @@ function DragRig({ children }: { children: ReactNode }) {
   )
 }
 
-export default function Stage({ active }: { active: number }) {
+interface Props {
+  active: number
+  running: boolean
+}
+
+export default function Stage({ active, running }: Props) {
   const still = useReducedMotion() ?? false
   const [quality, setQuality] = useState(detectQuality)
   const [maxDpr, setMaxDpr] = useState(quality === 'high' ? 2 : 1.5)
@@ -81,6 +87,7 @@ export default function Stage({ active }: { active: number }) {
       onLostPointerCapture={release}
     >
       <Canvas
+        frameloop={running ? 'always' : 'never'}
         dpr={[1, maxDpr]}
         camera={{ fov: CAMERA_FOV, position: [0, 0, CAMERA_Z], near: 5, far: 50 }}
         gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
@@ -90,6 +97,7 @@ export default function Stage({ active }: { active: number }) {
           camera.layers.enable(LAYER_GLASS)
         }}
       >
+        <SteadyClock />
         <PerformanceMonitor bounds={() => [40, 60]} onDecline={stepDown} />
         <StudioLighting />
         <DragRig>

@@ -8,6 +8,27 @@
   inherits: true;
   initial-value: #9e0b14;
 }
+@property --seam-core {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b80d18;
+}
+@property --seam-mid {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9e0b14;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #5a1018 var(--oxblood);
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
 
 :root {
   --ivory: #f4efe8;
@@ -98,7 +119,8 @@ button {
 }
 
 /* Fine grain keeps the dark gradient velvety instead of banded. */
-.hero__backdrop::after {
+.hero__backdrop::after,
+.flavors__backdrop::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -293,6 +315,435 @@ button {
   margin-top: 1.6em;
 }
 
+/* ---------- Flavors ---------- */
+
+.flavors {
+  position: relative;
+  margin-top: -1px; /* overlap hides sub-pixel gaps at the seam */
+  height: 100vh;
+  height: 100svh;
+  min-height: 360px;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    --glow-core 1.1s ease,
+    --glow-mid 1.1s ease,
+    --seam-core 1.1s ease,
+    --seam-mid 1.1s ease;
+}
+
+.flavors__backdrop,
+.flavors__seam {
+  position: absolute;
+  inset: 0;
+}
+
+.flavors__backdrop {
+  background:
+    linear-gradient(to bottom, transparent 52%, rgb(18 1 4 / 0.42) 66%, rgb(18 1 4 / 0.1) 84%, rgb(18 1 4 / 0.5) 100%),
+    radial-gradient(
+      ellipse 56% 76% at 50% 46%,
+      var(--glow-core) 0%,
+      var(--glow-mid) 28%,
+      color-mix(in srgb, var(--glow-mid) 50%, var(--oxblood)) 58%,
+      color-mix(in srgb, var(--glow-mid) 18%, var(--oxblood)) 84%,
+      var(--oxblood) 100%
+    );
+  /* Start just below the seam so no dark base shows through its soft edge. */
+  background-position: 0 2px;
+  background-repeat: no-repeat;
+}
+
+/* The hero's backdrop mirrored across the seam, so both edges share every color. */
+.flavors__seam {
+  transform: scaleY(-1);
+  mask-image: linear-gradient(to top, #000, transparent 42%);
+  background:
+    /* tail of the hero can's floor reflection */
+    radial-gradient(
+      ellipse 6.5% 9% at 49.2% 100%,
+      color-mix(in srgb, var(--seam-tint) 30%, transparent),
+      color-mix(in srgb, var(--seam-tint) 11%, transparent) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 46% 20% at 50% 101%,
+      color-mix(in srgb, var(--seam-mid) 62%, transparent),
+      transparent 100%
+    ),
+    linear-gradient(to bottom, transparent 58%, rgb(18 1 4 / 0.5) 78%, rgb(18 1 4 / 0.28) 100%),
+    radial-gradient(
+      ellipse 58% 82% at 56% 46%,
+      var(--seam-core) 0%,
+      var(--seam-mid) 26%,
+      color-mix(in srgb, var(--seam-mid) 52%, var(--oxblood)) 54%,
+      color-mix(in srgb, var(--seam-mid) 16%, var(--oxblood)) 80%,
+      var(--oxblood) 100%
+    );
+}
+
+.flavors__beam {
+  position: absolute;
+  inset: 0 32% 35%;
+  opacity: 0.2;
+  filter: blur(30px);
+}
+
+/* Shaped on a child so the parent's blur softens the cut edges. */
+.flavors__beam::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent, #ffd8cc 24%, transparent 90%);
+  clip-path: polygon(40% 0, 60% 0, 84% 100%, 16% 100%);
+}
+
+.flavors__number {
+  position: absolute;
+  inset: 9svh 0 auto;
+  display: grid;
+  justify-items: center;
+  font-size: min(58svh, 58vw);
+  font-weight: 700;
+  font-stretch: 104%;
+  letter-spacing: -0.03em;
+  line-height: 0.72;
+  color: rgb(255 214 206 / 0.13);
+  user-select: none;
+}
+
+.flavors__number span {
+  grid-area: 1 / 1;
+}
+
+.flavors__loader {
+  position: absolute;
+  top: 45%;
+  left: calc(50% - 74px);
+}
+
+.flavors__header {
+  position: absolute;
+  top: clamp(24px, 6svh, 72px);
+  left: var(--gutter);
+  right: var(--gutter);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  pointer-events: none;
+}
+
+.flavors__range,
+.dock__meta,
+.dock__hint {
+  font-family: var(--mono);
+  font-size: clamp(12px, 0.92vw, 17px);
+  color: rgb(244 224 214 / 0.82);
+}
+
+.flavors__title {
+  margin-top: 0.3em;
+  font-size: clamp(32px, 3.2vw, 62px);
+  font-weight: 750;
+  font-stretch: 110%;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.dock {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: clamp(14px, 3svh, 36px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.dock button {
+  pointer-events: auto;
+}
+
+.dock__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 14px;
+  text-transform: uppercase;
+}
+
+.tag {
+  padding: 0.2em 0.7em;
+  border: 1px solid rgb(244 224 214 / 0.5);
+  border-radius: 99px;
+  font-size: 0.86em;
+  color: var(--ivory);
+}
+
+.dock__name {
+  margin: 0.22em 0 0;
+  font-size: clamp(30px, min(3.1vw, 5.2svh), 60px);
+  font-weight: 750;
+  font-stretch: 110%;
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+}
+
+.dock__actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: clamp(10px, 2svh, 22px);
+}
+
+.round {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1.5px solid rgb(244 224 214 / 0.42);
+  border-radius: 50%;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+
+.round:hover {
+  background: rgb(244 239 232 / 0.12);
+  border-color: rgb(244 224 214 / 0.8);
+}
+
+.round:focus-visible {
+  border-radius: 50%;
+}
+
+.dock__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  height: 46px;
+  padding: 0 1.35em;
+  border-radius: 10px;
+  background: var(--ivory);
+  color: #4a070d;
+  font-size: clamp(16px, 1.15vw, 20px);
+  font-weight: 650;
+  transition: background 0.2s;
+}
+
+.dock__cta:hover {
+  background: #fff;
+}
+
+.progress {
+  display: flex;
+  margin-top: clamp(4px, 1.2svh, 14px);
+}
+
+/* Thin bars, tall click targets. */
+.progress button {
+  width: 30px;
+  height: 26px;
+  padding: 0 4px;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress button::before {
+  content: '';
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(244 224 214 / 0.28);
+  transition: background 0.3s;
+}
+
+.progress button:hover::before {
+  background: rgb(244 224 214 / 0.55);
+}
+
+.progress button[aria-current='true'] {
+  width: 62px;
+}
+
+.progress button[aria-current='true']::before {
+  background: var(--ivory);
+}
+
+.dock__hint {
+  font-size: clamp(11px, 0.76vw, 14px);
+  text-transform: uppercase;
+  color: rgb(244 224 214 / 0.68);
+}
+
+/* Entrance: copy lifts in while the cans settle onto their plinths. */
+.flavors__number,
+.flavors__stage,
+.flavors__header,
+.dock {
+  transition:
+    opacity 0.9s ease,
+    translate 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flavors__header {
+  transition-delay: 0.1s;
+}
+
+.dock {
+  transition-delay: 0.22s;
+}
+
+.flavors[data-revealed='false'] :is(.flavors__number, .flavors__stage, .flavors__header, .dock) {
+  opacity: 0;
+}
+
+.flavors[data-revealed='false'] :is(.flavors__header, .dock) {
+  translate: 0 28px;
+}
+
+/* ---------- Explore view ---------- */
+
+.explore {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ivory);
+  overflow: hidden auto;
+  background:
+    radial-gradient(ellipse 48% 74% at 28% 50%, color-mix(in srgb, var(--glow-core) 78%, transparent), transparent 100%),
+    rgb(26 3 7 / 0.84);
+  backdrop-filter: blur(26px) saturate(1.2);
+  animation: explore-in 0.45s ease-out both;
+}
+
+.explore[open] {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+}
+
+.explore::backdrop {
+  background: none;
+}
+
+.explore[data-closing='true'] {
+  animation: explore-out 0.3s ease-in both;
+}
+
+.explore__can {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 0;
+  animation: explore-lift 0.8s 0.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.explore__info {
+  max-width: 560px;
+  padding: 72px var(--gutter) 40px 0;
+  animation: explore-lift 0.8s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.explore__info .dock__meta {
+  justify-content: flex-start;
+}
+
+.explore__close {
+  position: fixed;
+  z-index: 1;
+  top: clamp(16px, 2.6vw, 44px);
+  right: var(--gutter);
+}
+
+.explore__name {
+  margin-top: 0.2em;
+  font-size: clamp(38px, 4.8vw, 92px);
+  font-weight: 760;
+  font-stretch: 114%;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.explore__note {
+  margin-top: 1.1em;
+  max-width: 34ch;
+  font-size: clamp(17px, 1.3vw, 23px);
+  line-height: 1.45;
+  text-wrap: pretty;
+  color: rgb(244 239 232 / 0.88);
+}
+
+.explore__label {
+  margin: clamp(22px, 4svh, 42px) 0 0;
+  font-size: clamp(15px, 1.05vw, 18px);
+  font-weight: 650;
+}
+
+.explore__ingredients,
+.explore__specs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explore__ingredients {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 28px;
+  margin-top: 10px;
+}
+
+.explore__ingredients li {
+  padding: 0.7em 0;
+  border-top: 1px solid rgb(244 224 214 / 0.22);
+  font-size: clamp(15px, 1.05vw, 18px);
+}
+
+.explore__specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin-top: clamp(14px, 2.4svh, 26px);
+  font-family: var(--mono);
+  font-size: clamp(13px, 0.92vw, 16px);
+  color: rgb(244 224 214 / 0.82);
+}
+
+.explore__status {
+  min-height: 1.5em;
+  margin-top: 0.8em;
+  font-size: 14px;
+  color: rgb(244 224 214 / 0.82);
+}
+
+@keyframes explore-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes explore-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes explore-lift {
+  from {
+    opacity: 0;
+    translate: 0 26px;
+  }
+}
+
 /* ---------- Loading ---------- */
 
 .loader,
@@ -438,9 +889,46 @@ button {
   }
 }
 
+@media (max-width: 760px) {
+  .explore[open] {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(260px, 42svh) auto;
+    align-items: start;
+  }
+
+  .explore__info {
+    max-width: none;
+    padding: 0 var(--gutter) 28px;
+  }
+}
+
+@media (max-height: 480px) {
+  .dock__hint,
+  .progress {
+    display: none;
+  }
+
+  .explore__info {
+    align-self: start;
+    padding-top: 24px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .hero,
+  .flavors,
+  .flavors *,
   .panel__cta svg {
     transition: none;
+  }
+
+  .explore,
+  .explore * {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
   }
 }

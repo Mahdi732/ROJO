@@ -16,6 +16,10 @@ interface GlassOptions {
   /** Beer-Lambert absorption per channel; low red absorption reads as ruby. */
   absorb: [number, number, number]
   roughness?: number
+  /** Extra opacity for tinted glass. Blended (low quality) glass only. */
+  smoke?: number
+  /** Strength of studio reflections. */
+  reflect?: number
 }
 
 /**
@@ -33,7 +37,7 @@ export function createGlass(quality: Quality, options: GlassOptions) {
     roughness: options.roughness ?? 0.03,
     metalness: 0,
     ior: options.ior,
-    envMapIntensity: 1.7,
+    envMapIntensity: options.reflect ?? 1.7,
   })
 
   if (!refractive) {
@@ -47,6 +51,7 @@ export function createGlass(quality: Quality, options: GlassOptions) {
     uIor: { value: options.ior },
     uBend: { value: options.bend },
     uAbsorb: { value: new Vector3(...options.absorb) },
+    uSmoke: { value: options.smoke ?? 0 },
   }
 
   material.onBeforeCompile = (shader) => {
@@ -61,6 +66,7 @@ export function createGlass(quality: Quality, options: GlassOptions) {
         uniform float uBend;
         uniform float uFit;
         uniform vec3 uAbsorb;
+        uniform float uSmoke;
         vec2 bendUv(vec3 view, vec3 n, float ior) {
           vec2 offset = refract(-view, n, 1.0 / ior).xy * uBend * uFit;
           offset.x *= uResolution.y / uResolution.x;
@@ -86,7 +92,7 @@ export function createGlass(quality: Quality, options: GlassOptions) {
             : /* glsl */ `
         float glint = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
         float body = 0.06 + 0.3 * pow(1.0 - facing, 2.0);
-        gl_FragColor = vec4(outgoingLight + absorbed * body * 0.35, clamp(body + glint, 0.0, 1.0));`
+        gl_FragColor = vec4(outgoingLight + absorbed * body * 0.35, clamp(body + uSmoke + glint, 0.0, 1.0));`
         }`,
       )
   }
