@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { FLAVORS } from '../config/flavors'
 import { addCans, clearCart, countCans, formatPrice, isFull, useCart, type Cart } from '../store/cart'
 import { addOrder, getCurrentOrder, saveScene, setCurrentOrder, useOrders, type SavedScene } from '../store/orders'
+import { goToScene } from '../scenes/director'
 import { isMessy } from '../scene/packaging/roomLayout'
 import type { RoomHandle } from '../scene/packaging/OrderBoxes'
 import { OrdersPanel, type RoomState } from './OrdersPanel'
@@ -108,14 +109,13 @@ export function BagView({ onClose }: { onClose: () => void }) {
   /** The order has left: empty the bag and fade back to the top of the page. */
   const finish = () => {
     clearCart()
-    window.history.replaceState(null, '', window.location.pathname + window.location.search)
-    window.scrollTo({ top: 0, behavior: 'instant' })
+    goToScene('top', { instant: true })
     setClosing(true)
   }
   const close = () => (phase === 'shipping' ? finish() : setClosing(true))
 
   const backToFlavors = () => {
-    document.getElementById('flavors')?.scrollIntoView({ behavior: 'instant' })
+    goToScene('flavors', { instant: true })
     setClosing(true)
   }
 

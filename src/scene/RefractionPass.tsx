@@ -16,7 +16,7 @@ function drawWordmark(width: number, height: number, origin: DOMRect) {
   const context = canvas.getContext('2d')
   const word = document.querySelector<HTMLElement>('[data-wordmark]')
   const baseline = word?.querySelector('[data-baseline]')
-  // Measure where the word rests, not where scrolling has lifted it to.
+  // Measure where the word rests, not where the move to Flavors has lifted it to.
   const lift = rig.progress * WORD_LIFT * height
   if (!context || !word || !baseline) return null
 

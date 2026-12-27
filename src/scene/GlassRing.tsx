@@ -25,7 +25,7 @@ const end = new Vector3()
 
 /**
  * The hero's floating glass ring and the carousel's orbital track are one
- * object: scrolling widens it, thins it and lays it flat under the plinths.
+ * object: moving on to Flavors widens it, thins it and lays it flat under the plinths.
  */
 export function GlassRing({ quality, still }: { quality: Quality; still: boolean }) {
   const { width, height } = useThree((state) => state.size)
