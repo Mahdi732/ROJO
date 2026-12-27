@@ -285,6 +285,12 @@ button {
   transition: opacity 0.2s;
 }
 
+/* Marks the section being read; nothing is marked over the hero. */
+.navbar__links a[aria-current] {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.45em;
+}
+
 .navbar__links a:hover,
 .navbar__bag:hover {
   opacity: 0.68;
@@ -1590,6 +1596,301 @@ button {
 }
 
 /* ---------- Smaller screens ---------- */
+
+/* ---------- Our Craft ---------- */
+
+/* Posters are drawn on a 100 x 56.25 grid of --u, which always fits the screen.
+   Each piece hangs from the screen edge its word hangs from, so the overlaps
+   hold on any width. */
+.craft {
+  --u: min(1vw, 1.7778vh);
+  --u: min(1vw, 1.7778svh);
+  --night: #120204;
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  padding-bottom: 12vh;
+  background: var(--night);
+}
+
+/* The site's film grain, unblended: over near black it looks the same and scrolls for free. */
+.craft::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Lies over the pinned stage above and darkens it as this section arrives. */
+.craft__dusk {
+  position: absolute;
+  inset: auto 0 100%;
+  height: 100vh;
+  height: 100svh;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--night), rgb(18 2 4 / 0.72) 45%, rgb(18 2 4 / 0.35));
+}
+
+/* Giant type dissolves before it reaches the navbar. */
+.craft__shade {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: calc(var(--nav-height) + 14px);
+  margin-bottom: calc(-1 * var(--nav-height) - 14px);
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--night) 62%, transparent);
+}
+
+.spread {
+  position: relative;
+}
+
+.spread + .spread {
+  margin-top: 26vh;
+}
+
+.spread__glow {
+  position: absolute;
+  z-index: -1;
+  inset: -20vh 0;
+  background:
+    radial-gradient(ellipse 44% 33% at 80% 36%, rgb(116 8 14 / 0.42), transparent),
+    radial-gradient(ellipse 42% 31% at 16% 66%, rgb(98 7 13 / 0.38), transparent);
+}
+
+.spread[data-side='right'] .spread__glow {
+  scale: -1 1;
+}
+
+.spread__label {
+  font-family: var(--mono);
+  font-size: clamp(11px, 0.82vw, 16px);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgb(244 239 232 / 0.82);
+}
+
+.spread__word {
+  display: block;
+  width: max-content;
+  font-weight: 730;
+  font-stretch: 85%;
+  letter-spacing: -0.035em;
+  /* Trimmed to cap height, so positions refer to the letters themselves. */
+  line-height: 0.7;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.plate__sheet {
+  overflow: hidden;
+}
+
+.plate img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.spread__copy {
+  font-size: clamp(15px, 1.3vw, 24px);
+  font-weight: 420;
+  font-stretch: 100%;
+  line-height: 1.5;
+}
+
+.spread__line {
+  display: block;
+  overflow: hidden;
+}
+
+.spread__line > span {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spread__word,
+  .plate {
+    will-change: transform;
+  }
+}
+
+@media (min-width: 1024px) {
+  .spread__sheet {
+    /* Cap height of the upper word; clears the label on small screens. */
+    --top: max(9 * var(--u), var(--nav-height) + 1.2 * var(--u) + 28px);
+    position: relative;
+    /* Fills the screen, but never pulls the poster apart on tall ones. */
+    height: clamp(56.25 * var(--u), 100vh, 68 * var(--u));
+    height: clamp(56.25 * var(--u), 100svh, 68 * var(--u));
+  }
+
+  .spread {
+    display: grid;
+    align-content: center;
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+
+  .spread__label {
+    position: absolute;
+    top: calc(var(--nav-height) + 1.2 * var(--u));
+    left: var(--gutter);
+  }
+
+  .spread__word {
+    position: absolute;
+    font-size: calc(19.6 * var(--u));
+  }
+
+  .spread__word:first-child {
+    top: var(--top);
+    left: calc(-0.6 * var(--u));
+  }
+
+  .spread__word:last-child {
+    right: calc(-0.4 * var(--u));
+    bottom: calc(-0.4 * var(--u));
+  }
+
+  .plate,
+  .spread__copy {
+    position: absolute;
+    z-index: 1;
+  }
+
+  .plate--tall {
+    top: calc(var(--top) + 9 * var(--u));
+    left: calc(12.5 * var(--u));
+    width: calc(19 * var(--u));
+  }
+
+  .plate--square {
+    top: calc(var(--top) - 0.4 * var(--u));
+    right: calc(12.5 * var(--u));
+    width: calc(20 * var(--u));
+  }
+
+  .plate--wide {
+    right: calc(40 * var(--u));
+    bottom: calc(9.2 * var(--u));
+    width: calc(20.5 * var(--u));
+  }
+
+  .spread__copy {
+    top: calc(var(--top) + 21.6 * var(--u));
+    left: calc(100% - 32.5 * var(--u));
+    white-space: nowrap;
+  }
+
+  .spread[data-copy='tall'] .spread__copy {
+    top: calc(var(--top) + 36.4 * var(--u));
+    left: calc(12.5 * var(--u));
+  }
+
+  /* Mirrored */
+  .spread[data-side='right'] {
+    .spread__word:first-child {
+      left: auto;
+      right: calc(-0.4 * var(--u));
+    }
+
+    .spread__word:last-child {
+      right: auto;
+      left: calc(-1 * var(--u));
+    }
+
+    .plate--tall {
+      left: auto;
+      right: calc(12.5 * var(--u));
+    }
+
+    .plate--square {
+      right: auto;
+      left: calc(12.5 * var(--u));
+    }
+
+    .plate--wide {
+      right: auto;
+      left: calc(40 * var(--u));
+    }
+
+    .spread__copy {
+      left: calc(12.5 * var(--u));
+    }
+  }
+}
+
+@media (max-width: 1023px) {
+  .spread {
+    display: grid;
+    align-content: center;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: calc(var(--nav-height) + 24px) var(--gutter) 24px;
+  }
+
+  .spread + .spread {
+    margin-top: 14vh;
+  }
+
+  .spread__sheet {
+    display: grid;
+    gap: clamp(22px, 4vw, 36px);
+    width: 100%;
+    max-width: 640px;
+    margin-inline: auto;
+  }
+
+  .spread__title {
+    display: grid;
+    gap: 0.16em;
+    font-size: min(19.5vw, 132px);
+  }
+
+  .spread__word:last-child {
+    justify-self: end;
+  }
+
+  .spread__plates {
+    display: grid;
+    grid-template-columns: 1.16fr 1fr;
+    gap: clamp(12px, 2.4vw, 18px);
+    align-items: end;
+  }
+
+  .plate--wide {
+    grid-column: 1 / -1;
+    width: 80%;
+    justify-self: end;
+  }
+
+  .spread[data-side='right'] {
+    .spread__word:first-child {
+      justify-self: end;
+    }
+
+    .spread__word:last-child {
+      justify-self: start;
+    }
+
+    .spread__plates {
+      grid-template-columns: 1fr 1.16fr;
+    }
+
+    .plate--square {
+      order: -1;
+    }
+
+    .plate--wide {
+      justify-self: start;
+    }
+  }
+}
 
 @media (max-width: 640px) {
   .navbar {

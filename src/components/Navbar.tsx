@@ -1,15 +1,18 @@
 import { ShoppingBag } from 'lucide-react'
 import { countCans, useCart } from '../store/cart'
 import { BagCount } from './BagCount'
+import { useActiveSection } from './useActiveSection'
 
 const LINKS = [
   { label: 'Flavors', href: '#flavors' },
   { label: 'Our Craft', href: '#our-craft' },
   { label: 'Story', href: '#story' },
 ]
+const SECTIONS = LINKS.map((link) => link.href.slice(1))
 
 export function Navbar({ onOpenBag }: { onOpenBag: () => void }) {
   const count = countCans(useCart())
+  const active = useActiveSection(SECTIONS)
   return (
     <header className="navbar">
       <a className="navbar__brand" href="#top" aria-label="ROJO home">
@@ -17,7 +20,7 @@ export function Navbar({ onOpenBag }: { onOpenBag: () => void }) {
       </a>
       <nav className="navbar__links" aria-label="Main">
         {LINKS.map((link) => (
-          <a key={link.href} href={link.href}>
+          <a key={link.href} href={link.href} aria-current={link.href === `#${active}` ? 'location' : undefined}>
             {link.label}
           </a>
         ))}

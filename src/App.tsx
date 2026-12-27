@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { BagView } from './components/BagView'
 import { Journey } from './components/Journey'
 import { Navbar } from './components/Navbar'
+import { OurCraft } from './components/OurCraft'
 
 export default function App() {
   const [bagOpen, setBagOpen] = useState(false)
@@ -13,6 +14,7 @@ export default function App() {
       <Navbar onOpenBag={openBag} />
       <main>
         <Journey bagOpen={bagOpen} onOpenBag={openBag} />
+        <OurCraft />
       </main>
       {bagOpen && <BagView onClose={() => setBagOpen(false)} />}
     </MotionConfig>

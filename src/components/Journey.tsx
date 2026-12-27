@@ -28,7 +28,8 @@ export function Journey({ bagOpen, onOpenBag }: { bagOpen: boolean; onOpenBag: (
   const [step, setStep] = useState(0)
   const [atFlavors, setAtFlavors] = useState(false)
   const [exploring, setExploring] = useState(false)
-  const inView = useInView(root, { initial: true })
+  // The margin keeps the stage asleep when its last pixel row only touches the screen.
+  const inView = useInView(root, { initial: true, margin: '-2px 0px' })
 
   const still = useReducedMotion()
   const { scrollYProgress } = useScroll({ target: root, offset: ['start start', 'end end'] })
