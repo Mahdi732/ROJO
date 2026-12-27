@@ -9,6 +9,18 @@ import gsap from 'gsap'
 
 type Direction = 1 | -1
 
+/** How a page moves. `act` is the step on show, for pages that span several scenes. */
+export interface PageMotion {
+  /** Returns the seconds, counted from `at`, until the page is ready to move on. */
+  enter: (timeline: gsap.core.Timeline, page: HTMLElement, at: number, direction: Direction, pressed: boolean, act: number) => number
+  /** Has to be out of sight by `LEAVE`. */
+  leave: (timeline: gsap.core.Timeline, page: HTMLElement, direction: Direction, pressed: boolean, act: number) => void
+  /** Finished, or away, without motion. */
+  rest: (page: HTMLElement, shown: boolean, act: number) => void
+  /** From one act to another without leaving the page. Returns its length in seconds. */
+  turn?: (timeline: gsap.core.Timeline, page: HTMLElement, act: number) => number
+}
+
 const SHOWN = 'inset(0% 0% 0% 0%)'
 const FROM_BELOW = 'inset(100% 0% 0% 0%)'
 const FROM_ABOVE = 'inset(0% 0% 100% 0%)'
@@ -18,7 +30,7 @@ const CLEAR = 114
 /** How long a page takes to leave; nothing of the next one shows before that. */
 export const LEAVE = 0.52
 /** From the start of an entrance until the page is complete enough to move on. */
-export const SETTLE = 1.15
+const SETTLE = 1.15
 
 const find = (page: Element, selector: string) => gsap.utils.toArray<HTMLElement>(selector, page)
 
@@ -26,7 +38,7 @@ const find = (page: Element, selector: string) => gsap.utils.toArray<HTMLElement
 const wordSide = (index: number, direction: Direction, pressed: boolean) =>
   pressed ? (index % 2 === 0 ? 1 : -1) : direction
 
-export function enterPage(timeline: gsap.core.Timeline, page: HTMLElement, at: number, direction: Direction, pressed: boolean) {
+function enterPage(timeline: gsap.core.Timeline, page: HTMLElement, at: number, direction: Direction, pressed: boolean) {
   timeline.set(page, { autoAlpha: 1 }, at)
 
   find(page, '.word').forEach((word, index) => {
@@ -75,9 +87,10 @@ export function enterPage(timeline: gsap.core.Timeline, page: HTMLElement, at: n
     { yPercent: 0, duration: 0.8, ease: 'power4.out', stagger: 0.08 },
     at + 0.3,
   )
+  return SETTLE
 }
 
-export function leavePage(timeline: gsap.core.Timeline, page: HTMLElement, direction: Direction, pressed: boolean) {
+function leavePage(timeline: gsap.core.Timeline, page: HTMLElement, direction: Direction, pressed: boolean) {
   find(page, '.word').forEach((word, index) => {
     timeline.to(
       find(word, '.letter'),
@@ -105,10 +118,12 @@ export function leavePage(timeline: gsap.core.Timeline, page: HTMLElement, direc
     .set(page, { autoAlpha: 0 }, LEAVE)
 }
 
-/** Puts a page in its finished state, or away, without motion. */
-export function restPage(page: HTMLElement, shown: boolean) {
+function restPage(page: HTMLElement, shown: boolean) {
   gsap.set(find(page, '.letter, .plate, .line > span'), { yPercent: 0 })
   gsap.set(find(page, '.plate__sheet'), { clipPath: SHOWN })
   gsap.set(find(page, '.plate img'), { scale: 1, rotation: 0, yPercent: 0 })
   gsap.set(page, { autoAlpha: shown ? 1 : 0 })
 }
+
+/** The motion of any page that does not bring its own. */
+export const pageMotion: PageMotion = { enter: enterPage, leave: leavePage, rest: restPage }

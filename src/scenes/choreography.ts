@@ -1,12 +1,17 @@
 import gsap from 'gsap'
 import type { Move } from './director'
-import { enterPage, LEAVE, leavePage, restPage, SETTLE } from './pageMotion'
-import { SCENES, type PageScene } from './registry'
+import { LEAVE, pageMotion } from './pageMotion'
+import { findPage, SCENES, type PageScene } from './registry'
 import { getStageProgress, setStageProgress } from './stageProgress'
 
 /** The press: how long the jaws take to meet, and to part again. */
 const CLOSE = 0.72
 const PART = 1.05
+
+const motionOf = (slot: number) => {
+  const scene = SCENES[slot]
+  return (scene.layer === 'page' && scene.motion) || pageMotion
+}
 
 export interface Cast {
   stage: HTMLElement
@@ -15,14 +20,15 @@ export interface Cast {
   glows: HTMLElement[]
   jaws: HTMLElement[]
   seam: HTMLElement
-  /** By scene index; undefined for stage scenes. */
+  /** By scene index, at the first scene of each page. */
   pages: (HTMLElement | undefined)[]
 }
 
 /**
- * Owns the one timeline that is ever running. Three kinds of move:
+ * Owns the one timeline that is ever running. Four kinds of move:
  *  - stage to stage: the 3D scene morphs, nothing else;
  *  - page to page: the old page clears fully, then the next one builds;
+ *  - act to act: the page stays, and changes by its own `turn`;
  *  - between the two worlds: a cold press closes, and opens on the other side.
  */
 export class Choreography {
@@ -43,7 +49,10 @@ export class Choreography {
     gsap.set(stage, { autoAlpha: scene.layer === 'stage' ? 1 : 0 })
     gsap.set(room, { autoAlpha: scene.layer === 'page' ? 1 : 0, y: 0 })
     gsap.set([jaws, seam], { autoAlpha: 0 })
-    pages.forEach((page, slot) => page && restPage(page, slot === index))
+    const shown = findPage(index)
+    pages.forEach((page, slot) => {
+      if (page) motionOf(slot).rest(page, slot === shown, slot === shown ? index - shown : 0)
+    })
   }
 
   /** `onAsleep` fires as soon as the 3D stage can no longer be seen. */
@@ -53,6 +62,8 @@ export class Choreography {
     const origin = SCENES[from]
     const target = SCENES[to]
     const direction = to > from ? 1 : -1
+    const oldSlot = findPage(from)
+    const newSlot = findPage(to)
 
     if (still) {
       this.rest(to)
@@ -78,10 +89,16 @@ export class Choreography {
     }
 
     if (target.layer === 'page' && origin.layer === 'page') {
-      leavePage(timeline, pages[from]!, direction, false)
+      const { turn } = motionOf(newSlot)
+      if (oldSlot === newSlot && turn) {
+        this.moveGlows(target, 2.2, timeline)
+        timeline.call(onSettled, undefined, turn(timeline, pages[newSlot]!, to - newSlot))
+        return
+      }
+      motionOf(oldSlot).leave(timeline, pages[oldSlot]!, direction, false, from - oldSlot)
       this.moveGlows(target, 1.7, timeline)
-      enterPage(timeline, pages[to]!, LEAVE, direction, false)
-      timeline.call(onSettled, undefined, LEAVE + SETTLE)
+      const settled = motionOf(newSlot).enter(timeline, pages[newSlot]!, LEAVE, direction, false, to - newSlot)
+      timeline.call(onSettled, undefined, LEAVE + settled)
       return
     }
 
@@ -94,15 +111,15 @@ export class Choreography {
         .call(onAsleep, undefined, CLOSE)
         .fromTo(this.cast.glows, { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: 1.8, ease: 'power2.out' }, CLOSE)
       this.moveGlows(target, 0)
-      enterPage(timeline, pages[to]!, CLOSE + 0.08, direction, true)
-      timeline.call(onSettled, undefined, CLOSE + SETTLE)
+      const settled = motionOf(newSlot).enter(timeline, pages[newSlot]!, CLOSE + 0.08, direction, true, to - newSlot)
+      timeline.call(onSettled, undefined, CLOSE + settled)
       return
     }
 
     if (origin.layer === 'page') {
       // The stage is out of sight, so it can take its new pose right away.
       setStageProgress(target.progress)
-      leavePage(timeline, pages[from]!, direction, true)
+      motionOf(oldSlot).leave(timeline, pages[oldSlot]!, direction, true, from - oldSlot)
       timeline.to(this.cast.glows, { opacity: 0, scale: 0.5, duration: LEAVE, ease: 'power2.in' }, 0)
       this.partPress(timeline, LEAVE)
       timeline
