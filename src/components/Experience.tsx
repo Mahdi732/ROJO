@@ -1,4 +1,5 @@
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
+import { finishLoading } from '../preloader'
 import { Choreography } from '../scenes/choreography'
 import { getSceneIndex, goToScene, setPerformer, useSceneIndex } from '../scenes/director'
 import { listen } from '../scenes/listen'
@@ -27,6 +28,11 @@ export function Experience({ bagOpen, onOpenBag }: { bagOpen: boolean; onOpenBag
   const frame = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const room = useRef<HTMLDivElement>(null)
+
+  // Opened on a page without 3D: there are no cans to wait for.
+  useEffect(() => {
+    if (SCENES[getSceneIndex()].layer === 'page') void document.fonts.ready.then(finishLoading)
+  }, [])
 
   // Photos wait until the hero has had the network to itself.
   useEffect(() => {

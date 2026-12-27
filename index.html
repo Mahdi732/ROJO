@@ -1,14 +1,85 @@
 <!doctype html>
-<html lang="en" style="background: #160205">
+<html lang="en" style="background: #120204">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#160205" />
-    <meta name="description" content="ROJO. Cold-pressed drinks in a 330ml can. Explore the three flavors in 3D." />
-    <title>ROJO</title>
+    <title>ROJO — Cold-Pressed Fruit Drinks</title>
+    <meta
+      name="description"
+      content="ROJO is whole fruit, pressed cold and sealed in a 330 ml can. Five flavors, no added sugar. Turn them around in 3D."
+    />
+    <meta name="theme-color" content="#120204" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ROJO" />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:title" content="ROJO — Cold-Pressed Fruit Drinks" />
+    <meta property="og:description" content="Whole fruit, pressed cold and sealed in a 330 ml can. Five flavors, no added sugar." />
+    <meta property="og:image" content="%SITE_URL%/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Three ROJO cans inside a glass ring in a crimson studio" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2"
+    />
+    <style>
+      /* Inline, so it is there before anything else has loaded. See src/preloader.ts. */
+      #preloader {
+        position: fixed;
+        z-index: 100;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 20px;
+        background: #120204;
+        color: #f4efe8;
+        /* Apart, not as `font`: the build would fold the width into it, which is invalid. */
+        font-family: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+        font-size: 34px;
+        font-weight: 800;
+        font-stretch: 118%;
+        letter-spacing: -0.02em;
+        transition:
+          opacity 0.65s 0.3s ease,
+          visibility 0s 0.95s;
+      }
+      #preloader i {
+        width: 148px;
+        height: 1px;
+        background: rgb(244 239 232 / 0.16);
+      }
+      #preloader i::after {
+        content: '';
+        display: block;
+        height: 100%;
+        background: #f4efe8;
+        transform: scaleX(var(--loaded, 0));
+        transform-origin: left;
+        transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #preloader[data-done] {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #preloader {
+          transition-duration: 0.2s, 0s;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="preloader" role="status" aria-label="Loading ROJO">ROJO<i></i></div>
+    <noscript><style>#preloader { display: none }</style><p style="padding: 24px; color: #f4efe8">ROJO needs JavaScript to run.</p></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -4,6 +4,7 @@ import { FLAVORS, SPECS, type Flavor } from '../config/flavors'
 import { addCans } from '../store/cart'
 import { BagCount } from './BagCount'
 import { SceneBoundary } from './SceneBoundary'
+import { SceneFallback } from './SceneFallback'
 
 const ExploreCan = lazy(() => import('../scene/ExploreCan'))
 
@@ -59,7 +60,7 @@ export function ExploreView({ flavor, onClose, onOpenBag }: Props) {
       </button>
 
       <div className="explore__can">
-        <SceneBoundary>
+        <SceneBoundary fallback={<SceneFallback />}>
           <Suspense fallback={<span className="loader__track" role="status" aria-label="Loading can" />}>
             <ExploreCan flavor={flavor} closing={closing} leaders={leaders} />
           </Suspense>

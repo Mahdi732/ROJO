@@ -2,10 +2,11 @@ import { useGLTF } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { Mesh, MeshStandardMaterial, type Material } from 'three'
+import { asset } from '../../config/asset'
 
 /** Fetched when the bag is first opened, then kept in memory by drei. */
-export const BASKET = '/models/packaging/ROJO_Basket.glb'
-export const BOX = '/models/packaging/ROJO_Delivery_Box.glb'
+export const BASKET = asset('/models/packaging/ROJO_Basket.glb')
+export const BOX = asset('/models/packaging/ROJO_Delivery_Box.glb')
 
 /** A private copy of a packaging model, with materials tuned to the dark studio. `relief` scales the surface grain. */
 export function usePackaging(file: string, reflections: number, relief = 1) {

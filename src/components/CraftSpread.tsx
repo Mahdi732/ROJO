@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import { asset } from '../config/asset'
 import { SPREADS, type Spread } from '../config/craft'
 
 const SHAPES = ['tall', 'square', 'wide'] as const
@@ -27,7 +28,7 @@ export function CraftSpread({ spread, index, primed }: { spread: Spread; index: 
                 <div key={shape} className={`plate plate--${shape}`} data-reveal={plate.reveal}>
                   <div className="plate__sheet">
                     <img
-                      src={primed ? `/images/craft/${plate.image}.webp` : undefined}
+                      src={primed ? asset(`/images/craft/${plate.image}.webp`) : undefined}
                       alt={plate.alt}
                       width={plate.width}
                       height={plate.height}

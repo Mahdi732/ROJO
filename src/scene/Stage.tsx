@@ -8,6 +8,8 @@ import { Can } from './Can'
 import { CAMERA_FOV, CAMERA_Z } from './composition'
 import { FloorReflection } from './FloorReflection'
 import { GlassRing } from './GlassRing'
+import { HeroReady } from './HeroReady'
+import './loadProgress'
 import { orbit } from './orbit'
 import { Plinths } from './Plinths'
 import { RefractionPass } from './RefractionPass'
@@ -120,6 +122,7 @@ export default function Stage({ heroIndex, flavorIndex, step, onStep, running }:
         {HERO_FLAVORS.map((flavor, index) => (
           <Can key={flavor.id} index={index} quality={quality} still={still} />
         ))}
+        <HeroReady />
         {/* The rest load behind the hero, without holding it up. */}
         <Suspense fallback={null}>
           {FLAVORS.slice(HERO_FLAVORS.length).map((flavor, index) => (

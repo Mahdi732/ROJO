@@ -9,6 +9,7 @@ import type { RoomHandle } from '../scene/packaging/OrderBoxes'
 import { OrdersPanel, type RoomState } from './OrdersPanel'
 import { plural } from './plural'
 import { SceneBoundary } from './SceneBoundary'
+import { SceneFallback } from './SceneFallback'
 
 const BagStage = lazy(() => import('../scene/packaging/BagStage'))
 
@@ -31,6 +32,8 @@ export function BagView({ start, onClose }: { start: BagStart; onClose: () => vo
   const [phase, setPhase] = useState<keyof typeof STATUS>('packing')
   const [overflowing, setOverflowing] = useState(false)
   const [ready, setReady] = useState(false)
+  /** No 3D on this device: nothing will be packed or driven off, so ordering must not wait for it. */
+  const [flat, setFlat] = useState(false)
 
   const orders = useOrders()
   const ordersTitle = useRef<HTMLHeadingElement>(null)
@@ -108,7 +111,8 @@ export function BagView({ start, onClose }: { start: BagStart; onClose: () => vo
   /** Files the order away before the bag is emptied, so it survives leaving early. */
   const placeOrder = () => {
     if (order) addOrder(order, window.innerWidth / window.innerHeight < 1.1)
-    setPhase('shipping')
+    if (flat) finish()
+    else setPhase('shipping')
   }
 
   /** The order has left: empty the bag and fade back to the top of the page. */
@@ -125,7 +129,7 @@ export function BagView({ start, onClose }: { start: BagStart; onClose: () => vo
   }
 
   const checkOut = () => {
-    setPhase('packing')
+    setPhase(flat ? 'ready' : 'packing')
     setOrder(cart)
   }
 
@@ -153,8 +157,8 @@ export function BagView({ start, onClose }: { start: BagStart; onClose: () => vo
         if (closing && event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="bag__stage" data-ready={viewed ? roomReady : ready} aria-hidden="true">
-        <SceneBoundary>
+      <div className="bag__stage" data-ready={flat || (viewed ? roomReady : ready)} aria-hidden="true">
+        <SceneBoundary fallback={<SceneFallback />} onFail={() => setFlat(true)}>
           <Suspense fallback={null}>
             <BagStage
               cart={cart}
