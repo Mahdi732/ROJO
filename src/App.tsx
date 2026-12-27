@@ -1,20 +1,21 @@
 import { MotionConfig } from 'motion/react'
 import { useState } from 'react'
-import { BagView } from './components/BagView'
+import { BagView, type BagStart } from './components/BagView'
 import { Experience } from './components/Experience'
 import { Navbar } from './components/Navbar'
 
 export default function App() {
-  const [bagOpen, setBagOpen] = useState(false)
-  const openBag = () => setBagOpen(true)
+  /** What the bag was opened with, or null while it is closed. */
+  const [bag, setBag] = useState<BagStart | null>(null)
+  const openBag = (view: BagStart = 'cart') => setBag(view)
 
   return (
     <MotionConfig reducedMotion="user">
-      <Navbar onOpenBag={openBag} />
+      <Navbar onOpenBag={() => openBag()} />
       <main>
-        <Experience bagOpen={bagOpen} onOpenBag={openBag} />
+        <Experience bagOpen={bag !== null} onOpenBag={openBag} />
       </main>
-      {bagOpen && <BagView onClose={() => setBagOpen(false)} />}
+      {bag && <BagView start={bag} onClose={() => setBag(null)} />}
     </MotionConfig>
   )
 }

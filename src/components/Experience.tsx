@@ -1,9 +1,10 @@
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { Choreography } from '../scenes/choreography'
-import { getSceneIndex, setPerformer, useSceneIndex } from '../scenes/director'
+import { getSceneIndex, goToScene, setPerformer, useSceneIndex } from '../scenes/director'
 import { listen } from '../scenes/listen'
 import { followPointer } from '../scenes/pointerDepth'
-import { SCENES } from '../scenes/registry'
+import { findPage, SCENES } from '../scenes/registry'
+import type { BagStart } from './BagView'
 import { Journey } from './Journey'
 import { StepRail } from './StepRail'
 
@@ -15,8 +16,9 @@ const PATIENCE = 700
  * The whole landing page: one fixed frame. Scenes swap inside it, the document
  * itself never scrolls. What the scenes are is up to `scenes/registry.ts`.
  */
-export function Experience({ bagOpen, onOpenBag }: { bagOpen: boolean; onOpenBag: () => void }) {
+export function Experience({ bagOpen, onOpenBag }: { bagOpen: boolean; onOpenBag: (view?: BagStart) => void }) {
   const index = useSceneIndex()
+  const current = findPage(index)
   const onStage = SCENES[index].layer === 'stage'
   /** The 3D stage renders while it can be seen, including during a move. */
   const [awake, setAwake] = useState(onStage)
@@ -63,7 +65,7 @@ export function Experience({ bagOpen, onOpenBag }: { bagOpen: boolean; onOpenBag
       const play = () => {
         if (ticket === latest) show.play(move, prefersStill(), () => setAwake(false), settle)
       }
-      const page = pages[move.to]
+      const page = pages[findPage(move.to)]
       if (page) void loaded(page).then(play)
       else play()
     })
@@ -71,7 +73,7 @@ export function Experience({ bagOpen, onOpenBag }: { bagOpen: boolean; onOpenBag
     const unlisten = listen(frame.current, (direction) => {
       if (!prefersStill()) show.nudge(getSceneIndex(), direction)
     })
-    const unfollow = prefersStill() ? null : followPointer(frame.current, () => pages[getSceneIndex()])
+    const unfollow = prefersStill() ? null : followPointer(frame.current, () => pages[findPage(getSceneIndex())])
 
     const onResize = () => show.resize(getSceneIndex())
     window.addEventListener('resize', onResize)
@@ -89,7 +91,7 @@ export function Experience({ bagOpen, onOpenBag }: { bagOpen: boolean; onOpenBag
   return (
     <div ref={frame} className="frame">
       <div ref={stage} className="frame__layer" inert={!onStage}>
-        <Journey awake={awake} bagOpen={bagOpen} onOpenBag={onOpenBag} />
+        <Journey awake={awake} bagOpen={bagOpen} onOpenBag={() => onOpenBag()} />
       </div>
 
       <div ref={room} className="frame__layer room">
@@ -97,15 +99,16 @@ export function Experience({ bagOpen, onOpenBag }: { bagOpen: boolean; onOpenBag
         <div className="room__glow" aria-hidden="true" />
         {SCENES.map(
           (scene, slot) =>
-            scene.layer === 'page' && (
+            scene.layer === 'page' &&
+            scene.render && (
               <section
                 key={scene.id}
                 className="page"
                 data-scene={slot}
                 aria-label={scene.label}
-                inert={slot !== index}
+                inert={slot !== current}
               >
-                {scene.render(primed)}
+                {scene.render({ primed, act: slot === current ? index - slot : null, go: goToScene, openBag: onOpenBag })}
               </section>
             ),
         )}

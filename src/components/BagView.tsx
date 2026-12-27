@@ -16,8 +16,10 @@ const CANS_PER_BOX = 5
 
 const STATUS = { packing: 'Packing order...', ready: 'Ready to ship', shipping: 'On its way' }
 
+export type BagStart = 'cart' | 'orders'
+
 /** Cart, Checkout and past Orders: three steps over one 3D stage, in a native modal dialog. */
-export function BagView({ onClose }: { onClose: () => void }) {
+export function BagView({ start, onClose }: { start: BagStart; onClose: () => void }) {
   const cart = useCart()
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
@@ -33,11 +35,14 @@ export function BagView({ onClose }: { onClose: () => void }) {
   const orders = useOrders()
   const ordersTitle = useRef<HTMLHeadingElement>(null)
   const room = useRef<RoomHandle>(null)
+  /** Opened on Orders: the order to begin with. Without any, the cart it is. */
+  const [first] = useState(() => (start === 'orders' && orders.find(({ id }) => id === getCurrentOrder())) || null)
+  const [startsMessy] = useState(() => first !== null && isMessy(first.scene, first.columns))
   /** The past order on show, if any. */
-  const [viewing, setViewing] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<string | null>(first?.id ?? null)
   const [roomReady, setRoomReady] = useState(false)
-  const [roomState, setRoomState] = useState<RoomState>('clean')
-  const [asking, setAsking] = useState(false)
+  const [roomState, setRoomState] = useState<RoomState>(startsMessy ? 'messy' : 'clean')
+  const [asking, setAsking] = useState(startsMessy)
   const [spotless, setSpotless] = useState(false)
   const switching = useRef<ReturnType<typeof setTimeout>>(undefined)
   const viewed = orders.find(({ id }) => id === viewing) ?? null
