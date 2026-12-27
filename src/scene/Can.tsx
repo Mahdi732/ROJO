@@ -26,7 +26,7 @@ interface Props {
   still: boolean
 }
 
-/** One can, blended between its hero pose and its carousel slot by scroll. */
+/** One can, blended between its hero pose and its carousel slot by stage progress. */
 export function Can({ index, quality, still }: Props) {
   const source = useGLTF(FLAVORS[index].model, false, false)
   const anisotropy = useThree((state) => state.gl.capabilities.getMaxAnisotropy())

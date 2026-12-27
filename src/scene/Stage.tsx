@@ -36,7 +36,7 @@ export default function Stage({ heroIndex, flavorIndex, step, onStep, running }:
   const { quality, dpr, stepDown } = useQuality('journey')
   const grip = useRef({ x: 0, y: 0, dragX: 0, dragY: 0, turn: 0, lastX: 0, lastTime: 0, speed: 0 })
 
-  // The same drag tilts the hero trio, or turns the carousel, depending on scroll.
+  // The same drag tilts the hero trio, or turns the carousel, depending on the scene.
   const grab = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)

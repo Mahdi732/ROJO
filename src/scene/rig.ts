@@ -6,11 +6,11 @@ export const LAYER_GLASS = 1
 export const LAYER_BACKDROP = 2
 
 /**
- * Per-frame state shared between scroll, pointer handlers and the render loop.
+ * Per-frame state shared between scene changes, pointer handlers and the render loop.
  * Kept outside React on purpose: it changes every frame and must not re-render.
  */
 export const rig = {
-  /** Scroll position of the stage: 0 is the hero at rest, 1 is Flavors at rest. */
+  /** Where the stage stands: 0 is the hero at rest, 1 is Flavors at rest. */
   progress: 0,
   /** Hero trio position; whole numbers put that can in the hero slot. */
   turn: 0,
@@ -22,7 +22,7 @@ export const rig = {
 export const WORD_LIFT = 0.2
 export const WORD_FADE = 1.9
 
-/** Eased scroll progress. Everything in 3D morphs on this one curve. */
+/** Eased stage progress. Everything in 3D morphs on this one curve. */
 export const getMorph = () => MathUtils.smootherstep(rig.progress, 0, 1)
 
 /** Fit, offset and drag tilt of the hero composition, refreshed once per frame. */

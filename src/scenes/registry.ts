@@ -1,0 +1,58 @@
+import { createElement, type ReactNode } from 'react'
+import { CraftSpread } from '../components/CraftSpread'
+import { SPREADS } from '../config/craft'
+
+interface SceneBase {
+  /** Also the address: `#id`. The first scene has none. */
+  id: string
+  /** The navbar link this scene lights up. */
+  section: string | null
+  /** Read out by the step rail. */
+  label: string
+}
+
+/** Drawn by the shared 3D stage, which morphs to `progress`. */
+interface StageScene extends SceneBase {
+  layer: 'stage'
+  progress: number
+}
+
+/** Plain HTML over the dark room. The 3D stage sleeps while one is showing. */
+export interface PageScene extends SceneBase {
+  layer: 'page'
+  /** `primed` turns true shortly before the page can be needed: the time to load images. */
+  render: (primed: boolean) => ReactNode
+  /** Centers of the two pools of light, in percent of the frame. */
+  glow: [x: number, y: number][]
+}
+
+export type Scene = StageScene | PageScene
+
+const GLOWS: PageScene['glow'][] = [
+  [[80, 30], [14, 76]],
+  [[88, 44], [24, 86]],
+  [[16, 26], [82, 74]],
+  [[70, 22], [30, 82]],
+]
+
+/**
+ * Every scene of the landing page, in order. To add one (Story, Footer), append
+ * an entry here: input, navbar, step rail, address and transitions follow. Pages
+ * built from the classes in `pageMotion.ts` are animated without further code.
+ */
+export const SCENES: Scene[] = [
+  { id: 'top', section: null, label: 'Intro', layer: 'stage', progress: 0 },
+  { id: 'flavors', section: 'flavors', label: 'Flavors', layer: 'stage', progress: 1 },
+  ...SPREADS.map(
+    (spread, index): PageScene => ({
+      id: index === 0 ? 'our-craft' : `our-craft-${index + 1}`,
+      section: 'our-craft',
+      label: `Our Craft: ${spread.words.join(' ')}`,
+      layer: 'page',
+      render: (primed) => createElement(CraftSpread, { spread, index, primed }),
+      glow: GLOWS[index],
+    }),
+  ),
+]
+
+export const findScene = (id: string) => SCENES.findIndex((scene) => scene.id === id)
