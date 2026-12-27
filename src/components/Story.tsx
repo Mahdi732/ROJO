@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { asset } from '../config/asset'
 import { PRINTS, STORY } from '../config/story'
 import type { PageContext } from '../scenes/registry'
 import { sway } from '../scenes/threadSway'
@@ -44,7 +45,7 @@ export function Story({ primed, act, go, openBag }: PageContext) {
             <div className="print" inert={act === 1}>
               <div className="print__paper">
                 <img
-                  src={primed ? `/images/story/${image}.webp` : undefined}
+                  src={primed ? asset(`/images/story/${image}.webp`) : undefined}
                   alt={alt}
                   width={width}
                   height={height}

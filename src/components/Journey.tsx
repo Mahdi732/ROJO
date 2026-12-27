@@ -2,15 +2,16 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState, type CSSProperties }
 import { ARC_ORDER, FLAVORS, HERO_FLAVORS } from '../config/flavors'
 import { nearestStep, wrap } from '../scene/orbit'
 import { WORD_FADE, WORD_LIFT } from '../scene/rig'
+import { finishLoading } from '../preloader'
 import { goToScene } from '../scenes/director'
 import { onStageProgress } from '../scenes/stageProgress'
 import { ExploreView } from './ExploreView'
 import { FlavorPanel } from './FlavorPanel'
 import { FlavorsOverlay } from './FlavorsOverlay'
 import { FlavorSwitcher } from './FlavorSwitcher'
-import { Loader } from './Loader'
 import { Numeral } from './Numeral'
 import { SceneBoundary } from './SceneBoundary'
+import { SceneFallback } from './SceneFallback'
 
 const Stage = lazy(() => import('../scene/Stage'))
 
@@ -84,8 +85,8 @@ export function Journey({ awake, bagOpen, onOpenBag }: Props) {
         </h1>
         <Numeral id={flavor.id} />
 
-        <SceneBoundary>
-          <Suspense fallback={<Loader />}>
+        <SceneBoundary fallback={<SceneFallback />} onFail={finishLoading}>
+          <Suspense fallback={null}>
             <Stage
               heroIndex={heroIndex}
               flavorIndex={flavorIndex}
@@ -93,7 +94,6 @@ export function Journey({ awake, bagOpen, onOpenBag }: Props) {
               onStep={selectStep}
               running={awake && !exploring && !bagOpen}
             />
-            <div className="veil" aria-hidden="true" />
           </Suspense>
         </SceneBoundary>
 

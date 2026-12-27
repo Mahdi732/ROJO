@@ -1,5 +1,6 @@
 import gsap from 'gsap'
 import { Observer } from 'gsap/Observer'
+import { isPreloading } from '../preloader'
 import { goToScene, isMoving, stepScene } from './director'
 import { SCENES } from './registry'
 import { WheelGate } from './wheelGate'
@@ -9,8 +10,8 @@ gsap.registerPlugin(Observer)
 const SWIPE = 42
 const KEYS: Record<string, 1 | -1> = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }
 
-/** Explore and the bag are modal dialogs; while one is open the page stays put. */
-const isCovered = () => document.querySelector('dialog[open]') !== null
+/** Explore and the bag are modal dialogs; under them, or the preloader, the page stays put. */
+const isCovered = () => isPreloading() || document.querySelector('dialog[open]') !== null
 
 /** Wheel, trackpad, swipe, keys and address bar all end up as scene changes. */
 export function listen(target: HTMLElement, onEnd: (direction: 1 | -1) => void) {

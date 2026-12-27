@@ -3,6 +3,8 @@
  * Rename a flavor, edit its tasting note or retune its glow here and every
  * section follows. To change a can's artwork, overwrite its .glb in place.
  */
+import { asset } from './asset'
+
 export interface Callout {
   eyebrow: string
   title: string
@@ -49,7 +51,7 @@ export const FLAVORS: readonly Flavor[] = [
     id: '01',
     name: 'Blood Citrus',
     meta: 'Cold-pressed · 330ml',
-    model: '/models/ROJO_01.glb',
+    model: asset('/models/ROJO_01.glb'),
     glow: { core: '#b80d18', mid: '#9e0b14' },
     floorTint: '#d8b9a4',
     studio: { beam: '#693a3a', wall: '#5c1920' },
@@ -65,7 +67,7 @@ export const FLAVORS: readonly Flavor[] = [
     id: '02',
     name: 'Noir Berry', // TODO: temporary name, replace with the final one
     meta: 'Cold-pressed · 330ml',
-    model: '/models/ROJO_02.glb',
+    model: asset('/models/ROJO_02.glb'),
     glow: { core: '#a80a35', mid: '#86092a' },
     floorTint: '#5b2a30',
     studio: { beam: '#673743', wall: '#58182b' },
@@ -81,7 +83,7 @@ export const FLAVORS: readonly Flavor[] = [
     id: '03',
     name: 'Ruby Spice', // TODO: temporary name, replace with the final one
     meta: 'Cold-pressed · 330ml',
-    model: '/models/ROJO_03.glb',
+    model: asset('/models/ROJO_03.glb'),
     glow: { core: '#c4210f', mid: '#a0140c' },
     floorTint: '#a01c1a',
     studio: { beam: '#6c3b3e', wall: '#5e181f' },
@@ -97,7 +99,7 @@ export const FLAVORS: readonly Flavor[] = [
     id: '04',
     name: 'Grape Fusion',
     meta: 'Cold-pressed · 330ml',
-    model: '/models/ROJO_04.glb',
+    model: asset('/models/ROJO_04.glb'),
     glow: { core: '#960c31', mid: '#740a27' },
     floorTint: '#9c8f94',
     studio: { beam: '#663b44', wall: '#58192c' },
@@ -114,7 +116,7 @@ export const FLAVORS: readonly Flavor[] = [
     id: '05',
     name: 'Mango Burst',
     meta: 'Cold-pressed · 330ml',
-    model: '/models/ROJO_05.glb',
+    model: asset('/models/ROJO_05.glb'),
     glow: { core: '#c22914', mid: '#9a1911' },
     floorTint: '#7a3038',
     studio: { beam: '#77412f', wall: '#642117' },

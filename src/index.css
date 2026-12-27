@@ -1526,28 +1526,6 @@ button {
 
 /* ---------- Loading ---------- */
 
-.loader,
-.veil {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  background: radial-gradient(ellipse 60% 70% at 50% 50%, #4a070d, var(--oxblood) 100%);
-}
-
-.loader {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 18px;
-}
-
-.loader__brand {
-  font-size: 34px;
-  font-weight: 800;
-  font-stretch: 125%;
-  letter-spacing: -0.02em;
-}
-
 .loader__track {
   position: relative;
   width: 148px;
@@ -1564,11 +1542,6 @@ button {
   animation: loader-sweep 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
-.veil {
-  pointer-events: none;
-  animation: veil-lift 0.9s 0.15s ease-out both;
-}
-
 @keyframes loader-sweep {
   from {
     transform: translateX(-100%);
@@ -1578,11 +1551,36 @@ button {
   }
 }
 
-@keyframes veil-lift {
-  to {
+/* Usually under the preloader. Seen only when the cans arrive after it gave up waiting. */
+.stage {
+  animation: stage-in 0.9s ease-out backwards;
+}
+
+@keyframes stage-in {
+  from {
     opacity: 0;
-    visibility: hidden;
   }
+}
+
+/* No WebGL: the room goes dark and the words carry the page. */
+.viewport:has(.scene-fallback) .backdrop,
+.explore:has(.scene-fallback),
+.bag:has(.scene-fallback) .bag__stage {
+  background: #120204;
+}
+
+.scene-fallback {
+  position: absolute;
+  inset: 64% 0 auto;
+  padding-inline: var(--gutter);
+  text-align: center;
+  font-family: var(--mono);
+  font-size: clamp(12px, 0.9vw, 16px);
+  color: rgb(244 239 232 / 0.6);
+}
+
+.bag .scene-fallback {
+  right: calc(100% - var(--split));
 }
 
 /* ---------- Smaller screens ---------- */
@@ -2274,7 +2272,7 @@ button {
 .footer__line {
   display: block;
   height: 1px;
-  background: rgb(244 239 232 / 0.26);
+  background: rgb(244 239 232 / 0.14);
 }
 
 .footer__row {
@@ -2288,9 +2286,17 @@ button {
   display: flex;
   align-items: baseline;
   gap: 1em;
-  color: rgb(244 239 232 / 0.66);
+  color: rgb(244 239 232 / 0.62);
 }
 
+.footer__brand em {
+  font-family: var(--serif);
+  font-size: 1.22em;
+  font-weight: 500;
+  font-stretch: normal;
+}
+
+/* The navbar's wordmark, a size down. */
 .footer__brand > :first-child {
   font-size: 1.6em;
   font-weight: 800;
@@ -2306,8 +2312,28 @@ button {
 
 .footer__links > *,
 .footer__top {
+  position: relative;
   padding-block: 0.75em;
   font-weight: 550;
+}
+
+/* An underline that draws in from the left and leaves to the right. */
+.footer__links > *::after,
+.footer__top::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 calc(0.75em - 4px);
+  height: 1px;
+  background: currentcolor;
+  scale: 0 1;
+  transform-origin: right;
+  transition: scale 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.footer__links > :hover::after,
+.footer__top:hover::after {
+  scale: 1 1;
+  transform-origin: left;
 }
 
 .footer__top {
@@ -2414,6 +2440,11 @@ button {
   .footer__links > *,
   .footer__top {
     padding-block: 12px;
+  }
+
+  .footer__links > *::after,
+  .footer__top::after {
+    bottom: 8px;
   }
 
   .footer__top {
@@ -2759,11 +2790,17 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .footer__links > *::after,
+  .footer__top::after,
   .rail button::before,
   .backdrop,
   .progress button,
   .panel__cta svg {
     transition: none;
+  }
+
+  .stage {
+    animation: none;
   }
 
   .wordmark,

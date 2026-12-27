@@ -1,3 +1,5 @@
+import { asset } from '../config/asset'
+
 /**
  * Where every ingredient model floats in the Explore view. One world unit is a
  * tenth of the composition's height with the can at the origin, so positions
@@ -32,8 +34,8 @@ export interface Arrangement {
 }
 
 const ROOT = '/models/ingredients/'
-const ICE = `${ROOT}00_Shared/Ice_Cube.glb`
-const model = (folder: string) => (name: string) => `${ROOT}${folder}/${name}.glb`
+const ICE = asset(`${ROOT}00_Shared/Ice_Cube.glb`)
+const model = (folder: string) => (name: string) => asset(`${ROOT}${folder}/${name}.glb`)
 
 const citrus = model('01_Blood_Citrus')
 const berry = model('02_Noir_Berry')

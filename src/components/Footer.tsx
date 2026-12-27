@@ -20,7 +20,7 @@ export function Footer({ inert, go, openBag }: Pick<PageContext, 'go' | 'openBag
       <div className="footer__row">
         <p className="footer__brand footer__rise">
           <span>ROJO</span>
-          <span>Pressed cold. Kept quiet.</span>
+          <em>Pressed cold. Kept quiet.</em>
         </p>
         <nav className="footer__links footer__rise" aria-label="Footer">
           {LINKS.map(({ label, id }) => (
@@ -36,12 +36,12 @@ export function Footer({ inert, go, openBag }: Pick<PageContext, 'go' | 'openBag
           </button>
         </nav>
         <a className="footer__top footer__rise" href="#top" onClick={follow}>
-          ↑ Top
+          <span aria-hidden="true">↑</span> Top
         </a>
       </div>
       <p className="footer__small footer__rise">
         <span>© 2026 ROJO</span>
-        <span>Cold-pressed · 330ml</span>
+        <span>COLD-PRESSED · 330ML</span>
       </p>
     </footer>
   )
